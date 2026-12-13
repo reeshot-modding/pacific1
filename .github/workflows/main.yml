@@ -1,0 +1,81 @@
+name: Build mod
+
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "v*" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed only to attach the jar to a release when you push a v* tag
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Find the mod project folder
+        id: project
+        run: |
+          # The folder that contains build.gradle (works whether the project is at the repo root or in a subfolder)
+          file=$(find . -name build.gradle -not -path "*/node_modules/*" -not -path "*/.gradle/*" | awk '{ print length, $0 }' | sort -n | head -1 | cut -d' ' -f2-)
+          if [ -z "$file" ]; then
+            echo "::error::No build.gradle found in this repository. Upload the whole project folder (build.gradle, settings.gradle, gradle.properties, src/ ...)."
+            echo "Files in the repository:"; find . -maxdepth 3 -not -path "./.git*" | head -100
+            exit 1
+          fi
+          dir=$(dirname "$file")
+          echo "Project folder: $dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          if [ -f "$dir/gradlew" ] && [ -f "$dir/gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "wrapper=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::gradlew or gradle/wrapper/gradle-wrapper.jar is missing, using Gradle 8.1.1 directly instead."
+            echo "wrapper=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (wrapper)
+        if: steps.project.outputs.wrapper == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Gradle 8.1.1 (no wrapper in repo)
+        if: steps.project.outputs.wrapper != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.1.1"
+
+      - name: Build
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          if [ "${{ steps.project.outputs.wrapper }}" = "true" ]; then
+            chmod +x ./gradlew
+            ./gradlew build --no-daemon --stacktrace
+          else
+            gradle build --no-daemon --stacktrace
+          fi
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: ironcolossi-jar
+          path: |
+            ${{ steps.project.outputs.dir }}/build/libs/*.jar
+            !${{ steps.project.outputs.dir }}/build/libs/*-sources.jar
+          if-no-files-found: error
+
+      - name: Attach jar to GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.project.outputs.dir }}/build/libs/*.jar
