@@ -146,7 +146,8 @@ public class TitanProjectile extends AbstractHurtingProjectile {
         if (!(level() instanceof ServerLevel sl)) return;
         Entity owner = getOwner();
         LivingEntity livingOwner = owner instanceof LivingEntity le ? le : null;
-        float mult = (float) (livingOwner instanceof GravemawEntity ? Config.MONSTER_DAMAGE_MULTIPLIER.get() : Config.MECH_DAMAGE_MULTIPLIER.get());
+        double multD = livingOwner instanceof GravemawEntity ? Config.MONSTER_DAMAGE_MULTIPLIER.get() : Config.MECH_DAMAGE_MULTIPLIER.get();
+        float mult = (float) multD;
         switch (getKind()) {
             case PLASMA -> {
                 sl.explode(this, at.x, at.y, at.z, 5f, Level.ExplosionInteraction.MOB);

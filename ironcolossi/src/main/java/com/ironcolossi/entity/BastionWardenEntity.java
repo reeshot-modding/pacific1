@@ -385,13 +385,13 @@ public class BastionWardenEntity extends PathfinderMob implements GeoEntity {
         if (!ground.isAir()) {
             BlockParticleOption dust = new BlockParticleOption(ParticleTypes.BLOCK, ground);
             for (int i = 0; i < 60; i++) {
-                double a = e.getRandom().nextDouble() * Math.PI * 2, r = 3 + e.getRandom().nextDouble() * 6;
+                double a = e.level().getRandom().nextDouble() * Math.PI * 2, r = 3 + e.level().getRandom().nextDouble() * 6;
                 l.addAlwaysVisibleParticle(dust, foot.x + Math.cos(a) * r, foot.y + 0.3, foot.z + Math.sin(a) * r,
                         Math.cos(a) * 0.3, 0.25, Math.sin(a) * 0.3);
             }
         }
         for (int i = 0; i < 14; i++) {
-            double a = e.getRandom().nextDouble() * Math.PI * 2;
+            double a = e.level().getRandom().nextDouble() * Math.PI * 2;
             l.addAlwaysVisibleParticle(ParticleTypes.CLOUD, foot.x + Math.cos(a) * 6, foot.y + 0.5, foot.z + Math.sin(a) * 6,
                     Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.2);
         }
