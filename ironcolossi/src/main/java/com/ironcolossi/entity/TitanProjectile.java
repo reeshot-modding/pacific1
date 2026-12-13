@@ -1,0 +1,227 @@
+package com.ironcolossi.entity;
+
+import com.ironcolossi.Config;
+import com.ironcolossi.network.ModNetwork;
+import com.ironcolossi.registry.ModEntities;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+/** One entity class for every titan-scale projectile: plasma bolts, homing missiles and acid globs. */
+public class TitanProjectile extends AbstractHurtingProjectile {
+    public enum Kind { PLASMA, MISSILE, ACID }
+
+    private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TitanProjectile.class, EntityDataSerializers.INT);
+    private static final DustParticleOptions PLASMA_DUST = new DustParticleOptions(new Vector3f(0.36f, 1f, 0.81f), 4f);
+    private static final DustParticleOptions PLASMA_CORE = new DustParticleOptions(new Vector3f(0.9f, 1f, 0.98f), 2.5f);
+    private static final DustParticleOptions ACID_DUST = new DustParticleOptions(new Vector3f(0.78f, 1f, 0.23f), 3.5f);
+    private static final DustParticleOptions MISSILE_DUST = new DustParticleOptions(new Vector3f(1f, 0.55f, 0.15f), 1.5f);
+
+    private int life;
+    private Entity homingEntity;
+    private Vec3 homingPoint;
+
+    public TitanProjectile(EntityType<? extends TitanProjectile> type, Level level) {
+        super(type, level);
+    }
+
+    public static TitanProjectile shoot(LivingEntity owner, Kind kind, Vec3 from, Vec3 velocity) {
+        TitanProjectile p = new TitanProjectile(ModEntities.TITAN_PROJECTILE.get(), owner.level());
+        p.setOwner(owner);
+        p.setKind(kind);
+        p.setPos(from.x, from.y, from.z);
+        p.xPower = p.yPower = p.zPower = 0;
+        p.setDeltaMovement(velocity);
+        owner.level().addFreshEntity(p);
+        return p;
+    }
+
+    public TitanProjectile homeOn(Entity target, Vec3 point) {
+        this.homingEntity = target;
+        this.homingPoint = point;
+        return this;
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(KIND, 0);
+    }
+
+    public Kind getKind() { return Kind.values()[Math.floorMod(entityData.get(KIND), Kind.values().length)]; }
+    public void setKind(Kind k) { entityData.set(KIND, k.ordinal()); }
+
+    @Override
+    public void tick() {
+        if (!level().isClientSide) {
+            int maxLife = getKind() == Kind.MISSILE ? 160 : 100;
+            if (++life > maxLife) { detonate(position()); discard(); return; }
+            if (getKind() == Kind.MISSILE && life > 6) steer();
+            if (getKind() == Kind.ACID) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0)); // arcing glob
+        } else {
+            spawnTrail();
+        }
+        super.tick();
+    }
+
+    private void steer() {
+        Vec3 aim = null;
+        if (homingEntity != null && homingEntity.isAlive()) aim = homingEntity.getBoundingBox().getCenter();
+        else if (homingPoint != null) aim = homingPoint;
+        if (aim == null) return;
+        Vec3 v = getDeltaMovement();
+        double speed = Math.min(Math.max(v.length(), 0.8) * 1.05, 2.8);
+        Vec3 to = aim.subtract(position()).normalize();
+        setDeltaMovement(v.normalize().scale(0.8).add(to.scale(0.2)).normalize().scale(speed));
+    }
+
+    private void spawnTrail() {
+        Level l = level();
+        Vec3 p = position();
+        Vec3 back = getDeltaMovement().normalize().scale(-1.2);
+        switch (getKind()) {
+            case PLASMA -> {
+                for (int i = 0; i < 10; i++)
+                    l.addAlwaysVisibleParticle(PLASMA_DUST, p.x + rand(1.4), p.y + rand(1.4), p.z + rand(1.4), 0, 0, 0);
+                for (int i = 0; i < 4; i++)
+                    l.addAlwaysVisibleParticle(PLASMA_CORE, p.x + rand(0.5), p.y + rand(0.5), p.z + rand(0.5), 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.END_ROD, p.x + back.x, p.y + back.y, p.z + back.z, rand(0.1), rand(0.1), rand(0.1));
+            }
+            case MISSILE -> {
+                l.addAlwaysVisibleParticle(MISSILE_DUST, p.x, p.y, p.z, 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.FLAME, p.x + back.x, p.y + back.y, p.z + back.z, rand(0.05), rand(0.05), rand(0.05));
+                l.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x + back.x * 2, p.y + back.y * 2, p.z + back.z * 2, 0, 0.02, 0);
+            }
+            case ACID -> {
+                for (int i = 0; i < 8; i++)
+                    l.addAlwaysVisibleParticle(ACID_DUST, p.x + rand(1.2), p.y + rand(1.2), p.z + rand(1.2), 0, -0.05, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 0, 0, 0);
+            }
+        }
+    }
+
+    private double rand(double r) { return (random.nextDouble() - 0.5) * 2 * r; }
+
+    @Override
+    protected boolean canHitEntity(Entity e) {
+        if (e instanceof TitanProjectile) return false;
+        Entity owner = getOwner();
+        if (owner != null && TitanUtil.isFriendly(owner, e)) return false;
+        return super.canHitEntity(e);
+    }
+
+    @Override
+    protected void onHit(HitResult result) {
+        super.onHit(result);
+        if (!level().isClientSide) {
+            detonate(result.getLocation());
+            discard();
+        }
+    }
+
+    private void detonate(Vec3 at) {
+        if (!(level() instanceof ServerLevel sl)) return;
+        Entity owner = getOwner();
+        LivingEntity livingOwner = owner instanceof LivingEntity le ? le : null;
+        float mult = (float) (livingOwner instanceof GravemawEntity ? Config.MONSTER_DAMAGE_MULTIPLIER.get() : Config.MECH_DAMAGE_MULTIPLIER.get());
+        switch (getKind()) {
+            case PLASMA -> {
+                sl.explode(this, at.x, at.y, at.z, 5f, Level.ExplosionInteraction.MOB);
+                blast(at, 9, 70 * mult, livingOwner);
+                TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, at, 3, 2, 2, 2, 0);
+                TitanUtil.particles(sl, PLASMA_DUST, at, 120, 5, 5, 5, 0.2);
+                TitanUtil.particles(sl, ParticleTypes.END_ROD, at, 80, 1, 1, 1, 0.6);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 8f, 0.7f);
+                ModNetwork.shake(sl, at, 1.2f, 140);
+            }
+            case MISSILE -> {
+                sl.explode(this, at.x, at.y, at.z, 3f, Level.ExplosionInteraction.MOB);
+                blast(at, 5, 26 * mult, livingOwner);
+                TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
+                TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
+                ModNetwork.shake(sl, at, 0.4f, 80);
+            }
+            case ACID -> {
+                blast(at, 6, 32 * mult, livingOwner);
+                AreaEffectCloud cloud = new AreaEffectCloud(sl, at.x, at.y, at.z);
+                cloud.setRadius(7f);
+                cloud.setDuration(140);
+                cloud.setRadiusPerTick(-0.03f);
+                cloud.setParticle(ACID_DUST);
+                cloud.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
+                cloud.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 160, 0));
+                if (livingOwner != null) cloud.setOwner(livingOwner);
+                sl.addFreshEntity(cloud);
+                TitanUtil.particles(sl, ACID_DUST, at, 90, 4, 2, 4, 0.1);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 6f, 0.4f);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 5f, 0.6f);
+            }
+        }
+    }
+
+    private void blast(Vec3 at, double r, float dmg, LivingEntity owner) {
+        DamageSource src = damageSources().mobProjectile(this, owner);
+        for (LivingEntity t : level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(r))) {
+            if (owner != null && TitanUtil.isFriendly(owner, t)) continue;
+            t.hurt(src, dmg);
+        }
+    }
+
+    // keep velocity exact on the client (vanilla sends "power" here instead)
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        Entity owner = getOwner();
+        return new ClientboundAddEntityPacket(this, owner == null ? 0 : owner.getId());
+    }
+
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        xPower = yPower = zPower = 0;
+        setDeltaMovement(packet.getXa(), packet.getYa(), packet.getZa());
+    }
+
+    @Override protected float getInertia() { return 1.0f; }
+    @Override protected boolean shouldBurn() { return false; }
+    @Override protected ParticleOptions getTrailParticle() { return ParticleTypes.SMOKE; }
+    @Override public boolean isPickable() { return false; }
+    @Override public boolean hurt(DamageSource source, float amount) { return false; }
+    @Override public boolean isOnFire() { return false; }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("Kind", entityData.get(KIND));
+        tag.putInt("Life", life);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        entityData.set(KIND, tag.getInt("Kind"));
+        life = tag.getInt("Life");
+    }
+}

@@ -1,0 +1,30 @@
+package com.ironcolossi;
+
+import com.ironcolossi.network.ModNetwork;
+import com.ironcolossi.registry.ModEntities;
+import com.ironcolossi.registry.ModItems;
+import com.ironcolossi.registry.ModTabs;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+
+@Mod(IronColossi.MODID)
+public class IronColossi {
+    public static final String MODID = "ironcolossi";
+
+    public IronColossi() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ModEntities.ENTITIES.register(bus);
+        ModItems.ITEMS.register(bus);
+        ModTabs.TABS.register(bus);
+        bus.addListener(this::commonSetup);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+    }
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(ModNetwork::register);
+    }
+}

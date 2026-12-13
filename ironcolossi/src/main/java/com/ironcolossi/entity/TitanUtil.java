@@ -1,0 +1,136 @@
+package com.ironcolossi.entity;
+
+import com.ironcolossi.Config;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/** Shared maths and effects for the giant entities. */
+public final class TitanUtil {
+    /** Render scale: one model pixel = 17.5/16 blocks, so a 74 px model stands ~81 blocks tall. */
+    public static final float SCALE = 17.5f;
+    public static final double K = SCALE / 16.0;
+
+    private TitanUtil() {}
+
+    /**
+     * Converts a point in model space (pixels, Blockbench axes: -Z is the front, -X is the entity's right)
+     * into world coordinates, using the entity's body yaw.
+     */
+    public static Vec3 local(Entity e, double px, double py, double pz) {
+        float yaw = (e instanceof LivingEntity le ? le.yBodyRot : e.getYRot()) * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yaw), fz = Mth.cos(yaw);      // forward
+        double rx = -Mth.cos(yaw), rz = -Mth.sin(yaw);     // right
+        double fwd = -pz * K, right = -px * K;
+        return new Vec3(e.getX() + fx * fwd + rx * right, e.getY() + py * K, e.getZ() + fz * fwd + rz * right);
+    }
+
+    public static AABB boxAt(Vec3 c, double hx, double hy, double hz) {
+        return new AABB(c.x - hx, c.y - hy, c.z - hz, c.x + hx, c.y + hy, c.z + hz);
+    }
+
+    public static boolean isTitan(Entity e) {
+        return e instanceof BastionWardenEntity || e instanceof GravemawEntity;
+    }
+
+    /** True if this damage came from another titan (full damage) rather than a regular-sized attacker. */
+    public static boolean isTitanDamage(DamageSource s) {
+        return isTitan(s.getEntity()) || s.getDirectEntity() instanceof TitanProjectile;
+    }
+
+    public static boolean isFriendly(Entity attacker, Entity target) {
+        return target == attacker || attacker.hasPassenger(target) || target.hasPassenger(attacker)
+                || (attacker.getVehicle() != null && attacker.getVehicle() == target);
+    }
+
+    /** Damages and knocks back every living entity in the box. Returns the total damage dealt. */
+    public static float hurtArea(LivingEntity attacker, AABB box, float damage, double knock, double lift) {
+        float dealt = 0;
+        List<LivingEntity> list = attacker.level().getEntitiesOfClass(LivingEntity.class, box,
+                t -> t.isAlive() && !isFriendly(attacker, t));
+        for (LivingEntity t : list) {
+            if (t.hurt(attacker.damageSources().mobAttack(attacker), damage)) dealt += damage;
+            push(t, attacker.position(), knock, lift);
+        }
+        return dealt;
+    }
+
+    /** Radial blast around a point: damage falls off with distance. */
+    public static void shockwave(LivingEntity attacker, Vec3 c, double radius, double height, float damage, double knock, double lift) {
+        AABB box = new AABB(c.x - radius, c.y - 4, c.z - radius, c.x + radius, c.y + height, c.z + radius);
+        for (LivingEntity t : attacker.level().getEntitiesOfClass(LivingEntity.class, box,
+                t -> t.isAlive() && !isFriendly(attacker, t))) {
+            double d = Math.sqrt(t.distanceToSqr(c.x, t.getY(), c.z)) - t.getBbWidth() / 2;
+            if (d > radius) continue;
+            float f = (float) Mth.clamp(1.0 - d / radius, 0.25, 1.0);
+            t.hurt(attacker.damageSources().mobAttack(attacker), damage * f);
+            push(t, c, knock * f, lift * f);
+        }
+    }
+
+    public static void push(LivingEntity t, Vec3 from, double knock, double lift) {
+        double resist = 1.0 - t.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
+        if (resist <= 0.01) return;
+        Vec3 dir = new Vec3(t.getX() - from.x, 0, t.getZ() - from.z);
+        if (dir.lengthSqr() < 1.0E-4) dir = new Vec3(0, 0, 1);
+        dir = dir.normalize().scale(knock * resist);
+        t.setDeltaMovement(t.getDeltaMovement().add(dir.x, lift * resist, dir.z));
+        t.hurtMarked = true;
+    }
+
+    /** Sends particles to every player within range, bypassing the normal 32-block particle cull. */
+    public static void particles(ServerLevel level, ParticleOptions p, Vec3 pos, int count, double dx, double dy, double dz, double speed) {
+        for (ServerPlayer pl : level.players()) {
+            if (pl.distanceToSqr(pos) < 300 * 300) {
+                level.sendParticles(pl, p, true, pos.x, pos.y, pos.z, count, dx, dy, dz, speed);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ terrain crushing
+    public static void crush(Mob e, double dx, double dz) {
+        if (!(e.level() instanceof ServerLevel sl)) return;
+        if (!Config.TITANS_CRUSH_BLOCKS.get() || !sl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) return;
+        double len = Math.hypot(dx, dz);
+        if (len < 0.03) return;
+        double ux = dx / len * 3.0, uz = dz / len * 3.0;
+        AABB bb = e.getBoundingBox();
+        AABB ahead = bb.move(ux, 0, uz).expandTowards(ux, 0, uz);
+        int minY = Mth.floor(bb.minY) + 1;
+        int maxY = Math.min(Mth.floor(bb.minY) + 48, Mth.floor(bb.maxY));
+        int broken = 0;
+        for (BlockPos p : BlockPos.betweenClosed(Mth.floor(ahead.minX), minY, Mth.floor(ahead.minZ),
+                Mth.floor(ahead.maxX), maxY, Mth.floor(ahead.maxZ))) {
+            BlockState s = sl.getBlockState(p);
+            if (s.isAir() || !canCrush(sl, p, s)) continue;
+            if (broken < 8) sl.destroyBlock(p, false, e);
+            else sl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            if (++broken > 1500) break;
+        }
+    }
+
+    private static boolean canCrush(Level level, BlockPos p, BlockState s) {
+        if (!s.getFluidState().isEmpty() || level.getBlockEntity(p) != null) return false;
+        float h = s.getDestroySpeed(level, p);
+        if (h < 0) return false;
+        if (s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS)) return true;
+        if (s.is(BlockTags.MINEABLE_WITH_AXE)) return h <= 2.5f;
+        if (s.is(BlockTags.MINEABLE_WITH_SHOVEL) || s.is(BlockTags.MINEABLE_WITH_PICKAXE)) return false;
+        return h <= 1.0f;
+    }
+}

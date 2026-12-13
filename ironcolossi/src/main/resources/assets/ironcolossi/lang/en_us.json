@@ -1,0 +1,22 @@
+{
+  "itemGroup.ironcolossi": "Iron Colossi",
+  "entity.ironcolossi.bastion_warden": "Bastion Warden",
+  "entity.ironcolossi.gravemaw": "Gravemaw",
+  "entity.ironcolossi.titan_projectile": "Titan Projectile",
+  "item.ironcolossi.bastion_warden_core": "Bastion Warden Core",
+  "item.ironcolossi.bastion_warden_core.tip1": "Use on the ground to deploy an 80-block war mech.",
+  "item.ironcolossi.bastion_warden_core.tip2": "Right-click the mech to board. Repair with iron blocks or a netherite ingot.",
+  "item.ironcolossi.abyssal_lure": "Abyssal Lure",
+  "item.ironcolossi.abyssal_lure.tip": "Calls a Gravemaw up from the deep. You have been warned.",
+  "item.ironcolossi.gravemaw_spawn_egg": "Gravemaw Spawn Egg",
+  "message.ironcolossi.lure": "The ground begins to tremble...",
+  "key.categories.ironcolossi": "Iron Colossi (Mech Pilot)",
+  "key.ironcolossi.punch": "Hammer Fist",
+  "key.ironcolossi.plasma": "Plasma Lance",
+  "key.ironcolossi.blade": "Arc Blade",
+  "key.ironcolossi.missiles": "Hornet Missiles",
+  "key.ironcolossi.stomp": "Quake Stomp",
+  "hud.ironcolossi.title": "BASTION WARDEN // ONLINE",
+  "hud.ironcolossi.integrity": "HULL INTEGRITY %s / %s",
+  "hud.ironcolossi.threat": "HOSTILE: %s  %sm %s"
+}
