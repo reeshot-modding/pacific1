@@ -10,7 +10,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ModNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(IronColossi.MODID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -20,6 +20,8 @@ public class ModNetwork {
                 .encoder(WeaponPacket::encode).decoder(WeaponPacket::new).consumerMainThread(WeaponPacket::handle).add();
         CHANNEL.messageBuilder(ShakePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShakePacket::encode).decoder(ShakePacket::new).consumerMainThread(ShakePacket::handle).add();
+        CHANNEL.messageBuilder(PilotPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PilotPacket::encode).decoder(PilotPacket::new).consumerMainThread(PilotPacket::handle).add();
     }
 
     /** Camera shake for every player near a big impact. */

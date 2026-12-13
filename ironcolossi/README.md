@@ -1,46 +1,41 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.1.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.2.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
 
 ## What's in it
 
-**Bastion Warden** (pilotable mech, about 81 blocks tall, 800 HP)
-- Use a **Bastion Warden Core** on the ground. The mech deploys 16 blocks in front of you.
-- **Right-click** the mech to climb into the cockpit. **Sneak** to get out. You're set down on the ground with Slow Falling.
-- **W/S** walks, **A/D** strafes slowly, and the hull turns toward where you look.
-- While you pilot, hits on you are absorbed by the mech's armour.
-- It stomps through trees, leaves, glass and plants. It doesn't break dirt or stone.
-- Repair it by right-clicking with an **iron block** (+80 HP) or a **netherite ingot** (full repair).
-- Weapons (you can rebind them under Controls → "Iron Colossi"):
+Everything is drawn as Minecraft-style block tiles: plates, bricks, vents, glowing lamps, scaled hide.
+Each model pixel is one 16x16 block tile.
 
-| Key | Weapon | What it does |
+**Four pilotable mechs** (all about 80 blocks tall, original designs). Each one is deployed with its own Core item.
+
+| Mech | Style | Weapons (Z / X / C / V / B) |
 |---|---|---|
-| Z | Hammer Fist | Wind-up haymaker. Heavy damage and knockback in front. |
-| X | Plasma Lance | The arm cannon charges and fires a plasma bolt at your crosshair. Big explosion. |
-| C | Arc Blade | Pops out the forearm blade for a wide horizontal slash. Highest melee damage. |
-| V | Hornet Missiles | Shoulder pods open and fire 12 homing missiles at enemies near your crosshair. |
-| B | Quake Stomp | Raises a leg and slams it down. Ground shockwave launches everything nearby. |
+| Bastion Warden | balanced, sandstone + orange | Hammer Fist, Plasma Lance, Arc Blade, Hornet Missiles, Quake Stomp |
+| Ironroot Goliath | slow super-heavy, mossy stone + brass | Hammer Fist, Seismic Slam, Flak Barrage, Quake Stomp, Fortify (60% damage reduction for 10s) |
+| Skylance | fast and light, white quartz + violet | Twin Blades, Lance Burst, Jet Dash, Hornet Missiles, Sky Leap |
+| Emberclad | brawler, nether brick + magma | Hammer Fist, Flamethrower, Magma Mortar, Inferno Burst, Quake Stomp |
 
-- The cockpit HUD shows hull integrity, weapon cooldowns, a targeting reticle, and a tracker that points to the nearest Gravemaw.
+**Controls**
+
+| Key | Action |
+|---|---|
+| R | Board the nearest empty mech (within 48 blocks) |
+| Right-click | Board a mech |
+| Sneak | Get out (you're set down on the ground with Slow Falling) |
+| W / S | Walk. A/D strafe slowly, and the hull turns toward where you look |
+| Z X C V B | The mech's five weapons. They hit whatever is under your crosshair, in either camera view |
+| G | Switch between the chase camera and the cockpit view |
+| Mouse wheel | Zoom the chase camera in and out |
+
+- The chase camera turns on automatically when you board. It stays out of terrain, and your old camera comes back when you get out.
+- Titans are solid: you can't walk into them, and you can stand on them.
+- Repair a mech by right-clicking it with an iron block (+80 HP) or a netherite ingot (full repair).
 
 **Gravemaw** (boss monster, about 85 blocks tall, 1024 HP, boss bar)
-- Summon it with the **Abyssal Lure**. It bursts out of the ground about 70 blocks ahead of you. The spawn egg works too.
-- It hunts Bastion Wardens first and players second.
-- Attacks:
-  - **Claw swipe**
-  - **Crushing bite**, which heals it
-  - **360° tail sweep**
-  - **Acid barrage**: five arcing globs that leave poison clouds
-  - **Shockwave roar**: knockback plus Slowness, Weakness and Darkness
-  - **Charge** across the battlefield
-- Regular-sized attacks (swords, arrows) do 30% damage to titans. Titans hit each other at full strength.
-
-**Effects**
-- Glowing parts on both titans: reactor, visor, plasma coils, thrusters, eyes, crystal spines, veins.
-- Footsteps throw up dust rings from the actual ground block and shake your camera, scaled by distance.
-- Big impacts shake the camera for everyone nearby.
-- Both titans have custom death animations: the mech collapses to its knees, the monster topples sideways.
+- Summon it with the **Abyssal Lure**, or use the spawn egg.
+- Attacks: claw swipe, crushing bite, 360° tail sweep, acid barrage, shockwave roar, charge.
 
 ## How to build it
 
@@ -52,7 +47,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.1.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.2.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.
@@ -66,6 +61,5 @@ To test without installing anything, run `gradlew runClient`.
 
 ## Known limits in v0.1
 
-- First-person view is the cockpit view. Your own helmet hides so you can see out. Third-person (F5) keeps the vanilla camera distance, which sits inside the mech.
 - I wrote this without being able to compile or run it here. If the build fails or anything looks off in-game (an animation turning the wrong way, for example), send me the error or describe it and I'll fix it.
 - The Gravemaw despawns on Peaceful difficulty, like other hostile mobs.

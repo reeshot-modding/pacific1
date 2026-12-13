@@ -1,7 +1,7 @@
 package com.ironcolossi.event;
 
 import com.ironcolossi.IronColossi;
-import com.ironcolossi.entity.BastionWardenEntity;
+import com.ironcolossi.entity.MechEntity;
 import com.ironcolossi.entity.TitanUtil;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -19,7 +19,7 @@ public class CommonEvents {
     @SubscribeEvent
     public static void onAttack(LivingAttackEvent event) {
         LivingEntity victim = event.getEntity();
-        if (!(victim.getVehicle() instanceof BastionWardenEntity mech)) return;
+        if (!(victim.getVehicle() instanceof MechEntity mech)) return;
         DamageSource s = event.getSource();
         if (s.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         event.setCanceled(true);

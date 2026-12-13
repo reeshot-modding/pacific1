@@ -1,8 +1,9 @@
 package com.ironcolossi.item;
 
-import com.ironcolossi.entity.BastionWardenEntity;
+import com.ironcolossi.entity.MechEntity;
+import com.ironcolossi.entity.MechSpec;
 import com.ironcolossi.entity.TitanUtil;
-import com.ironcolossi.registry.ModEntities;
+import com.ironcolossi.entity.WeaponType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -11,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -21,10 +23,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.function.Supplier;
 
-/** Use on the ground to deploy a Bastion Warden ~16 blocks in front of you. */
+/** Use on the ground to deploy a mech in front of you. */
 public class MechCoreItem extends Item {
-    public MechCoreItem(Properties props) { super(props); }
+    private final Supplier<EntityType<MechEntity>> type;
+    private final MechSpec spec;
+
+    public MechCoreItem(Supplier<EntityType<MechEntity>> type, MechSpec spec, Properties props) {
+        super(props);
+        this.type = type;
+        this.spec = spec;
+    }
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
@@ -32,9 +42,9 @@ public class MechCoreItem extends Item {
         Player player = ctx.getPlayer();
         float yaw = player != null ? player.getYRot() : 0f;
         Vec3 dir = Vec3.directionFromRotation(0, yaw);
-        Vec3 at = ctx.getClickLocation().add(dir.scale(16));
+        Vec3 at = ctx.getClickLocation().add(dir.scale(spec.width() / 2 + 6));
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(at.x), Mth.floor(at.z));
-        BastionWardenEntity mech = ModEntities.BASTION_WARDEN.get().create(level);
+        MechEntity mech = type.get().create(level);
         if (mech == null) return InteractionResult.FAIL;
         mech.moveTo(at.x, y, at.z, yaw, 0);
         mech.yBodyRot = yaw;
@@ -49,7 +59,8 @@ public class MechCoreItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.translatable("item.ironcolossi.bastion_warden_core.tip1").withStyle(ChatFormatting.AQUA));
-        tip.add(Component.translatable("item.ironcolossi.bastion_warden_core.tip2").withStyle(ChatFormatting.GRAY));
+        tip.add(Component.translatable("item.ironcolossi.mech_core.tip1").withStyle(ChatFormatting.AQUA));
+        tip.add(Component.translatable("item.ironcolossi.mech_core.tip2").withStyle(ChatFormatting.GRAY));
+        for (WeaponType w : spec.weapons()) tip.add(Component.literal(" • " + w.displayName).withStyle(ChatFormatting.DARK_AQUA));
     }
 }

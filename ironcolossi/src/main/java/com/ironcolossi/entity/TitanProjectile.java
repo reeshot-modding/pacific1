@@ -32,13 +32,17 @@ import org.joml.Vector3f;
 
 /** One entity class for every titan-scale projectile: plasma bolts, homing missiles and acid globs. */
 public class TitanProjectile extends AbstractHurtingProjectile {
-    public enum Kind { PLASMA, MISSILE, ACID }
+    public enum Kind { PLASMA, MISSILE, ACID, FLAK, BEAM, MAGMA }
+
+    public static final double MAGMA_GRAVITY = 0.05;
 
     private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TitanProjectile.class, EntityDataSerializers.INT);
     private static final DustParticleOptions PLASMA_DUST = new DustParticleOptions(new Vector3f(0.36f, 1f, 0.81f), 4f);
     private static final DustParticleOptions PLASMA_CORE = new DustParticleOptions(new Vector3f(0.9f, 1f, 0.98f), 2.5f);
     private static final DustParticleOptions ACID_DUST = new DustParticleOptions(new Vector3f(0.78f, 1f, 0.23f), 3.5f);
     private static final DustParticleOptions MISSILE_DUST = new DustParticleOptions(new Vector3f(1f, 0.55f, 0.15f), 1.5f);
+    private static final DustParticleOptions BEAM_DUST = new DustParticleOptions(new Vector3f(0.82f, 0.55f, 1f), 3f);
+    private static final DustParticleOptions MAGMA_DUST = new DustParticleOptions(new Vector3f(1f, 0.45f, 0.08f), 3.5f);
 
     private int life;
     private Entity homingEntity;
@@ -77,13 +81,15 @@ public class TitanProjectile extends AbstractHurtingProjectile {
     @Override
     public void tick() {
         if (!level().isClientSide) {
-            int maxLife = getKind() == Kind.MISSILE ? 160 : 100;
+            int maxLife = getKind() == Kind.MISSILE || getKind() == Kind.MAGMA ? 160 : 100;
             if (++life > maxLife) { detonate(position()); discard(); return; }
             if (getKind() == Kind.MISSILE && life > 6) steer();
-            if (getKind() == Kind.ACID) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0)); // arcing glob
         } else {
             spawnTrail();
         }
+        // arcing projectiles fall (both sides, so the client path matches the server)
+        if (getKind() == Kind.ACID) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0));
+        if (getKind() == Kind.MAGMA) setDeltaMovement(getDeltaMovement().add(0, -MAGMA_GRAVITY, 0));
         super.tick();
     }
 
@@ -114,6 +120,21 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 l.addAlwaysVisibleParticle(MISSILE_DUST, p.x, p.y, p.z, 0, 0, 0);
                 l.addAlwaysVisibleParticle(ParticleTypes.FLAME, p.x + back.x, p.y + back.y, p.z + back.z, rand(0.05), rand(0.05), rand(0.05));
                 l.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x + back.x * 2, p.y + back.y * 2, p.z + back.z * 2, 0, 0.02, 0);
+            }
+            case FLAK -> {
+                l.addAlwaysVisibleParticle(ParticleTypes.SMALL_FLAME, p.x, p.y, p.z, 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.SMOKE, p.x + back.x, p.y + back.y, p.z + back.z, 0, 0, 0);
+            }
+            case BEAM -> {
+                for (int i = 0; i < 5; i++)
+                    l.addAlwaysVisibleParticle(BEAM_DUST, p.x + rand(0.6), p.y + rand(0.6), p.z + rand(0.6), 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
+            }
+            case MAGMA -> {
+                for (int i = 0; i < 6; i++)
+                    l.addAlwaysVisibleParticle(MAGMA_DUST, p.x + rand(1.0), p.y + rand(1.0), p.z + rand(1.0), 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.LAVA, p.x, p.y, p.z, 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x + back.x, p.y + back.y, p.z + back.z, 0, 0.02, 0);
             }
             case ACID -> {
                 for (int i = 0; i < 8; i++)
@@ -164,6 +185,24 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
                 TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
                 ModNetwork.shake(sl, at, 0.4f, 80);
+            }
+            case FLAK -> {
+                sl.explode(this, at.x, at.y, at.z, 1.5f, Level.ExplosionInteraction.MOB);
+                blast(at, 3.5, 14 * mult, livingOwner);
+                TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 2, 1, 1, 1, 0);
+            }
+            case BEAM -> {
+                blast(at, 3, 24 * mult, livingOwner);
+                TitanUtil.particles(sl, BEAM_DUST, at, 30, 1.5, 1.5, 1.5, 0.1);
+                TitanUtil.particles(sl, ParticleTypes.END_ROD, at, 20, 0.5, 0.5, 0.5, 0.3);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 4f, 0.6f);
+            }
+            case MAGMA -> {
+                sl.explode(this, at.x, at.y, at.z, 3.5f, true, Level.ExplosionInteraction.MOB);
+                blast(at, 6, 40 * mult, livingOwner);
+                TitanUtil.particles(sl, ParticleTypes.LAVA, at, 40, 3, 2, 3, 0);
+                TitanUtil.particles(sl, MAGMA_DUST, at, 60, 4, 3, 4, 0.1);
+                ModNetwork.shake(sl, at, 0.6f, 90);
             }
             case ACID -> {
                 blast(at, 6, 32 * mult, livingOwner);

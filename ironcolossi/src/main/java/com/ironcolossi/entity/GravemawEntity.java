@@ -116,7 +116,7 @@ public class GravemawEntity extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, BastionWardenEntity.class, false));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, MechEntity.class, false));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, false));
     }
 
@@ -143,7 +143,7 @@ public class GravemawEntity extends Monster implements GeoEntity {
         if (getEmerging() > 0) { tickEmerge(); return; }
 
         LivingEntity target = getTarget();
-        if (target != null && target.getVehicle() instanceof BastionWardenEntity mech) {
+        if (target != null && target.getVehicle() instanceof MechEntity mech) {
             setTarget(mech); // fight the machine, not the pilot inside it
             target = mech;
         }
@@ -361,7 +361,7 @@ public class GravemawEntity extends Monster implements GeoEntity {
                 if (stepAccum > (isCharging() ? 14 : 20)) {
                     stepAccum = 0;
                     leftStep = !leftStep;
-                    BastionWardenEntity.footstep(this, TitanUtil.local(this, leftStep ? 10 : -10, 0, 0), isCharging() ? 1.0f : 0.7f);
+                    MechEntity.footstep(this, TitanUtil.local(this, leftStep ? 10 : -10, 0, 0), isCharging() ? 1.0f : 0.7f);
                 }
             }
         }

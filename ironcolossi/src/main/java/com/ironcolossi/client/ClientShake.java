@@ -1,6 +1,6 @@
 package com.ironcolossi.client;
 
-import com.ironcolossi.entity.BastionWardenEntity;
+import com.ironcolossi.entity.MechEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -18,7 +18,7 @@ public final class ClientShake {
         double d = p.position().distanceTo(at);
         float s = (float) (strength * Math.max(0, 1 - d / range));
         // pilots feel their own footsteps less: the cockpit is damped
-        if (source != null && p.getVehicle() == source && source instanceof BastionWardenEntity) s *= 0.35f;
+        if (source != null && p.getVehicle() == source && source instanceof MechEntity) s *= 0.35f;
         intensity = Math.min(3.5f, Math.max(intensity, s));
     }
 

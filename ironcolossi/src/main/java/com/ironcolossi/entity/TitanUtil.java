@@ -45,7 +45,7 @@ public final class TitanUtil {
     }
 
     public static boolean isTitan(Entity e) {
-        return e instanceof BastionWardenEntity || e instanceof GravemawEntity;
+        return e instanceof MechEntity || e instanceof GravemawEntity;
     }
 
     /** True if this damage came from another titan (full damage) rather than a regular-sized attacker. */

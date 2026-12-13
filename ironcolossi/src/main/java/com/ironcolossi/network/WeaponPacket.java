@@ -1,26 +1,26 @@
 package com.ironcolossi.network;
 
-import com.ironcolossi.entity.BastionWardenEntity;
+import com.ironcolossi.entity.MechEntity;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
+/** Pilot pressed a weapon key (slot 0-4). */
 public class WeaponPacket {
-    private final int weapon;
+    private final int slot;
 
-    public WeaponPacket(int weapon) { this.weapon = weapon; }
-    public WeaponPacket(FriendlyByteBuf buf) { this.weapon = buf.readVarInt(); }
+    public WeaponPacket(int slot) { this.slot = slot; }
+    public WeaponPacket(FriendlyByteBuf buf) { this.slot = buf.readVarInt(); }
 
-    public void encode(FriendlyByteBuf buf) { buf.writeVarInt(weapon); }
+    public void encode(FriendlyByteBuf buf) { buf.writeVarInt(slot); }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ServerPlayer player = ctx.get().getSender();
-        BastionWardenEntity.Weapon[] all = BastionWardenEntity.Weapon.values();
-        if (player == null || weapon < 0 || weapon >= all.length) return;
-        if (player.getVehicle() instanceof BastionWardenEntity mech && mech.getControllingPassenger() == player) {
-            mech.tryFire(all[weapon], player);
+        if (player == null) return;
+        if (player.getVehicle() instanceof MechEntity mech && mech.getControllingPassenger() == player) {
+            mech.tryFire(slot, player);
         }
     }
 }
