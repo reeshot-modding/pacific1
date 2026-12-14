@@ -59,7 +59,7 @@ public final class TitanCamera {
         double pt = event.getPartialTick();
         Vec3 look = Vec3.directionFromRotation(event.getPitch(), event.getYaw());
         Vec3 pivot = new Vec3(Mth.lerp(pt, mech.xo, mech.getX()),
-                Mth.lerp(pt, mech.yo, mech.getY()) + mech.getBbHeight() * 0.8,
+                Mth.lerp(pt, mech.yo, mech.getY()) + mech.visualYOffset((float) pt) + mech.getBbHeight() * 0.8,
                 Mth.lerp(pt, mech.zo, mech.getZ()));
         Vec3 want = pivot.subtract(look.scale(zoom)).add(0, zoom * 0.12, 0);
         BlockHitResult hit = mc.level.clip(new ClipContext(pivot, want, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));

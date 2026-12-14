@@ -2,15 +2,18 @@ package com.ironcolossi.entity;
 
 import com.ironcolossi.Config;
 import com.ironcolossi.client.ClientShake;
+import com.ironcolossi.interior.Interiors;
+import com.ironcolossi.interior.MechInteriors;
 import com.ironcolossi.network.ModNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -27,6 +30,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Enemy;
@@ -44,7 +48,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.fml.DistExecutor;
-import org.joml.Vector3f;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
@@ -60,44 +63,60 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A pilotable war mech (~80 blocks tall). One class drives every mech; the {@link MechSpec} decides its stats,
- * model and weapon loadout. Right-click (or press the Board key) to climb in, WASD to walk, look to steer,
- * Z/X/C/V/B for the five weapons.
+ * A pilotable war mech (~80 blocks tall). One class drives every mech; the {@link MechSpec} decides its stats and
+ * model, while the weapon loadout and paint can be changed from consoles inside the mech's interior.
  */
-public class MechEntity extends PathfinderMob implements GeoEntity {
+public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideableJumping {
     public static final int SLOTS = 5;
+    public static final String[] LIVERIES = {"Factory", "Ash Grey", "Crimson", "Cobalt", "Jungle", "Midnight", "Gold Leaf"};
+    public static final float[][] LIVERY_TINT = {{1f, 1f, 1f}, {0.78f, 0.78f, 0.8f}, {1f, 0.68f, 0.66f}, {0.68f, 0.78f, 1f},
+            {0.74f, 0.95f, 0.7f}, {0.5f, 0.52f, 0.64f}, {1f, 0.88f, 0.55f}};
 
     @SuppressWarnings("unchecked")
     private static final EntityDataAccessor<Integer>[] COOLDOWN = new EntityDataAccessor[SLOTS];
+    @SuppressWarnings("unchecked")
+    private static final EntityDataAccessor<Integer>[] LOADOUT = new EntityDataAccessor[SLOTS];
     static {
         for (int i = 0; i < SLOTS; i++) COOLDOWN[i] = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+        for (int i = 0; i < SLOTS; i++) LOADOUT[i] = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     }
     private static final EntityDataAccessor<Integer> ACTIVE = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BLADE_OUT = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> FORTIFIED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
-
-    private static final DustParticleOptions BEAM_DUST = new DustParticleOptions(new Vector3f(0.82f, 0.55f, 1f), 3f);
+    private static final EntityDataAccessor<Integer> LIVERY = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> BOOSTING = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> LOCK = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
 
     private final MechSpec spec;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final RawAnimation idle, walk, death;
+    private final RawAnimation idle, walk, run, death;
 
     private int weaponTick;
     private Vec3 aim;
     private final Set<Integer> hitThisMove = new HashSet<>();
     private double lastX, lastZ;
+    private int interiorId;
 
-    // client-side movement tracking (drives walk animation + footsteps for every viewer)
+    // piloting state (lives on the controlling client; mirrored to the server where it matters)
+    private Vec3 smoothInput = Vec3.ZERO;
+    private float pendingJump;
+    public boolean freeLook;
+    public float boostEnergy = 100;
+
+    // client-side visuals
     public double clientSpeed;
     private double stepAccum;
     private boolean leftStep;
+    private double visualY = Double.NaN, visualYO = Double.NaN;
 
     public MechEntity(EntityType<? extends PathfinderMob> type, Level level, MechSpec spec) {
         super(type, level);
         this.spec = spec;
         this.idle = RawAnimation.begin().thenLoop(anim("idle"));
         this.walk = RawAnimation.begin().thenLoop(anim("walk"));
+        this.run = RawAnimation.begin().thenLoop(anim("run"));
         this.death = RawAnimation.begin().thenPlayAndHold(anim("death"));
+        for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], spec.weapons().get(i).ordinal());
         setMaxUpStep(9f);
         setPersistenceRequired();
         this.noCulling = true;
@@ -123,18 +142,56 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     protected void defineSynchedData() {
         super.defineSynchedData();
         for (EntityDataAccessor<Integer> a : COOLDOWN) entityData.define(a, 0);
+        for (int i = 0; i < SLOTS; i++) entityData.define(LOADOUT[i], i);
         entityData.define(ACTIVE, -1);
         entityData.define(BLADE_OUT, false);
         entityData.define(FORTIFIED, 0);
+        entityData.define(LIVERY, 0);
+        entityData.define(BOOSTING, false);
+        entityData.define(LOCK, -1);
     }
 
     public int getCooldown(int slot) { return entityData.get(COOLDOWN[slot]); }
     private void setCooldown(int slot, int v) { entityData.set(COOLDOWN[slot], v); }
     public int getActiveSlot() { return entityData.get(ACTIVE); }
-    public WeaponType getActiveWeapon() { int s = getActiveSlot(); return s >= 0 && s < spec.weapons().size() ? spec.weapons().get(s) : null; }
+    public WeaponType getWeapon(int slot) {
+        WeaponType[] all = WeaponType.values();
+        return all[Math.floorMod(entityData.get(LOADOUT[slot]), all.length)];
+    }
+    public void setWeapon(int slot, WeaponType w) {
+        if (slot < 0 || slot >= SLOTS || getActiveSlot() >= 0) return;
+        entityData.set(LOADOUT[slot], w.ordinal());
+        setCooldown(slot, 40);
+    }
+    public WeaponType getActiveWeapon() { int s = getActiveSlot(); return s >= 0 && s < SLOTS ? getWeapon(s) : null; }
     public boolean isBladeOut() { return entityData.get(BLADE_OUT); }
     public int getFortified() { return entityData.get(FORTIFIED); }
+    public int getLivery() { return Math.floorMod(entityData.get(LIVERY), LIVERIES.length); }
+    public void setLivery(int l) { entityData.set(LIVERY, Math.floorMod(l, LIVERIES.length)); }
+    public boolean isBoosting() { return entityData.get(BOOSTING); }
+    public void setBoosting(boolean b) { entityData.set(BOOSTING, b); }
     public void setAim(Vec3 aim) { this.aim = aim; }
+    public int getLockId() { return entityData.get(LOCK); }
+    public void setLockId(int id) { entityData.set(LOCK, id); }
+
+    /** The locked-on target, if it is still valid. */
+    public LivingEntity getLockTarget() {
+        int id = getLockId();
+        if (id < 0) return null;
+        Entity e = level().getEntity(id);
+        if (e instanceof LivingEntity le && le.isAlive() && le.distanceToSqr(this) < 500 * 500) return le;
+        return null;
+    }
+
+    public int getInteriorId() { return interiorId; }
+
+    /** Allocates this mech's pocket-dimension interior the first time somebody needs it. */
+    public int ensureInterior() {
+        if (interiorId == 0 && level() instanceof ServerLevel sl) {
+            interiorId = MechInteriors.get(sl.getServer()).allocate(this);
+        }
+        return interiorId;
+    }
 
     // ------------------------------------------------------------------ piloting
     @Override
@@ -168,7 +225,12 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (!isVehicle() && !player.isSecondaryUseActive() && isAlive()) {
+        if (!isAlive()) return InteractionResult.PASS;
+        if (player.isSecondaryUseActive()) {                 // sneak + right-click: go inside
+            if (player instanceof ServerPlayer sp) Interiors.enter(sp, this);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        if (!isVehicle()) {
             board(player);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -178,27 +240,66 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     @Override
     protected void tickRidden(Player player, Vec3 input) {
         super.tickRidden(player, input);
-        float yaw = Mth.approachDegrees(getYRot(), player.getYRot(), spec == MechSpec.SKYLANCE ? 4.5f : 3.0f);
-        setYRot(yaw);
-        yRotO = yaw;
-        yBodyRot = yaw;
-        yHeadRot = yaw + Mth.clamp(Mth.wrapDegrees(player.getYRot() - yaw), -60f, 60f);
+        if (isControlledByLocalInstance()) {
+            float want = player.getYRot();
+            LivingEntity lock = getLockTarget();
+            if (lock != null) want = (float) (Mth.atan2(lock.getZ() - getZ(), lock.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
+            float rate = spec == MechSpec.SKYLANCE ? 5f : spec == MechSpec.IRONROOT_GOLIATH ? 2.6f : 3.6f;
+            if (!freeLook || lock != null) {
+                float yaw = Mth.approachDegrees(getYRot(), want, rate);
+                setYRot(yaw);
+                yRotO = yaw;
+                yBodyRot = yaw;
+            }
+            if (pendingJump > 0 && onGround()) {
+                Vec3 fwd = Vec3.directionFromRotation(0, getYRot());
+                double power = (spec == MechSpec.SKYLANCE ? 1.4 : 1.0) * (0.6 + 0.6 * pendingJump);
+                setDeltaMovement(getDeltaMovement().add(fwd.scale(0.6 * pendingJump)).add(0, power, 0));
+                hasImpulse = true;
+            }
+            pendingJump = 0;
+        }
+        yHeadRot = getYRot() + Mth.clamp(Mth.wrapDegrees(player.getYRot() - getYRot()), -60f, 60f);
         setXRot(player.getXRot() * 0.5f);
     }
 
     @Override
     protected Vec3 getRiddenInput(Player player, Vec3 input) {
         WeaponType w = getActiveWeapon();
-        if (isDeadOrDying() || w == WeaponType.QUAKE_STOMP || w == WeaponType.FORTIFY || w == WeaponType.SEISMIC_SLAM) return Vec3.ZERO;
-        float forward = player.zza;
-        if (forward < 0) forward *= 0.5f;
-        return new Vec3(player.xxa * 0.4f, 0, forward);
+        Vec3 raw = Vec3.ZERO;
+        if (!isDeadOrDying() && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
+            float forward = player.zza;
+            if (forward < 0) forward *= 0.55f;
+            raw = new Vec3(player.xxa * 0.7f, 0, forward);
+        }
+        // heavy machines ramp up and coast down instead of starting and stopping instantly
+        double k = raw.lengthSqr() > smoothInput.lengthSqr() ? 0.12 : 0.08;
+        smoothInput = smoothInput.add(raw.subtract(smoothInput).scale(k));
+        if (smoothInput.lengthSqr() < 1.0E-4) smoothInput = Vec3.ZERO;
+        return smoothInput;
     }
 
     @Override
     protected float getRiddenSpeed(Player player) {
         double s = getAttributeValue(Attributes.MOVEMENT_SPEED) * Config.MECH_SPEED_MULTIPLIER.get();
-        return (float) (getActiveSlot() >= 0 ? s * 0.5 : s);
+        if (isBoosting()) s *= 1.75;
+        if (getActiveSlot() >= 0) s *= 0.5;
+        return (float) s;
+    }
+
+    // jump jets (hold and release jump while piloting)
+    @Override public void onPlayerJump(int power) { if (power > 0) pendingJump = Math.min(1f, power / 90f); }
+    @Override public boolean canJump() { return isAlive() && getActiveSlot() < 0 && onGround(); }
+    @Override public void handleStopJump() {}
+    @Override
+    public void handleStartJump(int power) {
+        if (level() instanceof ServerLevel sl) {
+            playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, 30, 6f, 0.4f);
+            playAt(SoundEvents.BLAZE_SHOOT, 30, 5f, 0.5f);
+            TitanUtil.particles(sl, ParticleTypes.FLAME, position().add(0, 2, 0), 80, spec.width() / 3, 1, spec.width() / 3, 0.1);
+            TitanUtil.particles(sl, ParticleTypes.CLOUD, position().add(0, 1, 0), 60, spec.width() / 2, 0.5, spec.width() / 2, 0.2);
+            triggerAnim("attack", "jump");
+        }
     }
 
     public Vec3 cockpit() { return TitanUtil.local(this, 0, spec.cockpitY(), spec.cockpitZ()); }
@@ -212,10 +313,22 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return groundInFront();
+    }
+
+    public Vec3 groundInFront() {
         Vec3 front = TitanUtil.local(this, 0, 0, -(spec.width() / TitanUtil.K / 2 + 8));
         int y = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(front.x), Mth.floor(front.z));
-        passenger.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false));
         return new Vec3(front.x, Math.max(y, getY()), front.z);
+    }
+
+    @Override
+    public void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (passenger instanceof LivingEntity le && !level().isClientSide)
+            le.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false));
+        setBoosting(false);
+        setLockId(-1);
     }
 
     @Override
@@ -225,9 +338,9 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
 
     // ------------------------------------------------------------------ weapons
     public void tryFire(int slot, Player pilot) {
-        if (slot < 0 || slot >= spec.weapons().size()) return;
+        if (slot < 0 || slot >= SLOTS) return;
         if (getActiveSlot() >= 0 || getCooldown(slot) > 0 || isDeadOrDying()) return;
-        WeaponType w = spec.weapons().get(slot);
+        WeaponType w = getWeapon(slot);
         entityData.set(ACTIVE, slot);
         weaponTick = 0;
         hitThisMove.clear();
@@ -292,12 +405,24 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     public Vec3 muzzle() { return TitanUtil.local(this, -spec.armX(), spec.shoulderY() - 2, -(spec.reach() + 4)); }
 
     public Vec3 aimPoint() {
+        LivingEntity lock = getLockTarget();
+        if (lock != null) return lock.getBoundingBox().getCenter();
         if (aim != null && aim.distanceToSqr(position()) < 600 * 600) return aim;
         return TitanUtil.local(this, 0, 30, -200);
     }
 
+    /** Aim point with target leading for a projectile of the given speed. */
+    private Vec3 leadAim(Vec3 from, double speed) {
+        LivingEntity lock = getLockTarget();
+        Vec3 p = aimPoint();
+        if (lock == null) return p;
+        double t = from.distanceTo(p) / Math.max(0.5, speed);
+        Vec3 v = new Vec3(lock.getX() - lock.xo, lock.getY() - lock.yo, lock.getZ() - lock.zo);
+        return p.add(v.scale(t));
+    }
+
     private void shoot(TitanProjectile.Kind kind, Vec3 from, double speed, double spread, SoundEvent sound, float pitch) {
-        Vec3 dir = aimPoint().subtract(from).normalize()
+        Vec3 dir = leadAim(from, speed).subtract(from).normalize()
                 .add(random.nextGaussian() * spread, random.nextGaussian() * spread, random.nextGaussian() * spread).normalize();
         TitanProjectile.shoot(this, kind, from, dir.scale(speed));
         ServerLevel sl = (ServerLevel) level();
@@ -341,11 +466,13 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     }
 
     private Entity missileTarget(Player pilot) {
+        LivingEntity lock = getLockTarget();
+        if (lock != null) return lock;
         Vec3 target = aimPoint();
         Vec3 eye = cockpit();
         Vec3 look = target.subtract(eye).normalize();
         return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(250),
-                        e -> e.isAlive() && e != this && !hasPassenger(e) && (e instanceof Enemy || e instanceof GravemawEntity))
+                        e -> e.isAlive() && e != this && !hasPassenger(e) && (e instanceof Enemy || e instanceof KaijuEntity))
                 .stream()
                 .filter(e -> e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look) > 0.85)
                 .min(Comparator.comparingDouble(e -> e.distanceToSqr(target)))
@@ -482,25 +609,48 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
             double dx = getX() - lastX, dz = getZ() - lastZ;
             if (tickCount % 4 == 0 && isAlive()) TitanUtil.crush(this, dx, dz);
             lastX = getX(); lastZ = getZ();
-        } else {
-            double moved = Math.hypot(getX() - xo, getZ() - zo);
-            clientSpeed = clientSpeed * 0.7 + moved * 0.3;
-            if (getFortified() > 0 && tickCount % 3 == 0) {
-                Vec3 p = position().add((random.nextDouble() - 0.5) * spec.width(), random.nextDouble() * 70, (random.nextDouble() - 0.5) * spec.width());
-                level().addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 0, 0, 0);
+            if (interiorId != 0 && tickCount % 40 == 0) MechInteriors.get(((ServerLevel) level()).getServer()).update(interiorId, this);
+            if (getLockTarget() == null && getLockId() >= 0) setLockId(-1);
+            if (isBoosting() && tickCount % 3 == 0) {
+                ServerLevel sl = (ServerLevel) level();
+                TitanUtil.particles(sl, ParticleTypes.FLAME, TitanUtil.local(this, 0, 48, 14), 10, 3, 4, 2, 0.05);
+                TitanUtil.particles(sl, ParticleTypes.SMOKE, TitanUtil.local(this, 0, 48, 16), 6, 3, 4, 2, 0.05);
             }
-            if (onGround() && !isDeadOrDying()) {
-                stepAccum += moved;
-                if (stepAccum > 24) {
-                    stepAccum = 0;
-                    leftStep = !leftStep;
-                    footstep(this, TitanUtil.local(this, (leftStep ? 1 : -1) * spec.footX(), 0, -2), 0.7f);
-                }
+        } else {
+            clientTick();
+        }
+    }
+
+    private void clientTick() {
+        double moved = Math.hypot(getX() - xo, getZ() - zo);
+        clientSpeed = clientSpeed * 0.7 + moved * 0.3;
+        // smooth out the instant step-ups that a 9-block step height would otherwise cause
+        visualYO = Double.isNaN(visualY) ? getY() : visualY;
+        if (Double.isNaN(visualY) || Math.abs(getY() - visualY) > 14) visualY = getY();
+        else visualY += (getY() - visualY) * 0.3;
+        if (getFortified() > 0 && tickCount % 3 == 0) {
+            Vec3 p = position().add((random.nextDouble() - 0.5) * spec.width(), random.nextDouble() * 70, (random.nextDouble() - 0.5) * spec.width());
+            level().addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 0, 0, 0);
+        }
+        if (onGround() && !isDeadOrDying()) {
+            stepAccum += moved;
+            if (stepAccum > (isBoosting() ? 30 : 24)) {
+                stepAccum = 0;
+                leftStep = !leftStep;
+                footstep(this, TitanUtil.local(this, (leftStep ? 1 : -1) * spec.footX(), 0, -2), isBoosting() ? 0.9f : 0.7f);
             }
         }
     }
 
-    /** Client-side footstep: dust ring, sound and camera shake. Shared with the Gravemaw. */
+    /** Extra vertical render offset that eases the model up and down steps instead of snapping. */
+    public double visualYOffset(float partialTick) {
+        if (Double.isNaN(visualY) || Double.isNaN(visualYO)) return 0;
+        double smooth = Mth.lerp(partialTick, visualYO, visualY);
+        double actual = Mth.lerp(partialTick, yo, getY());
+        return smooth - actual;
+    }
+
+    /** Client-side footstep: dust ring, sound and camera shake. Shared with the kaiju. */
     public static void footstep(Entity e, Vec3 foot, float shake) {
         Level l = e.level();
         BlockState ground = l.getBlockState(BlockPos.containing(foot.x, foot.y - 0.5, foot.z));
@@ -532,7 +682,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     protected void tickDeath() {
         ++deathTime;
         if (!(level() instanceof ServerLevel sl)) return;
-        if (deathTime == 1) ejectPassengers();
+        if (deathTime == 1) {
+            ejectPassengers();
+            if (interiorId != 0) Interiors.evict(sl.getServer(), interiorId, sl, groundInFront());
+        }
         if (deathTime % 8 == 0 && deathTime < 50) {
             Vec3 p = TitanUtil.local(this, random.nextInt(30) - 15, 20 + random.nextInt(45), random.nextInt(14) - 7);
             TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, p, 1, 0, 0, 0, 0);
@@ -563,7 +716,22 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
                 || s.is(DamageTypes.ON_FIRE) || s.is(DamageTypes.CACTUS) || s.is(DamageTypes.SWEET_BERRY_BUSH) || super.isInvulnerableTo(s);
     }
 
-    @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
+    /** Landing after a jump or a fall slams the ground instead of hurting the mech. */
+    @Override
+    public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+        if (distance > 6 && level() instanceof ServerLevel sl && isAlive()) {
+            double r = Math.min(12 + distance, 32);
+            TitanUtil.shockwave(this, position(), r, 12, dmg(Math.min(10 + distance * 2.5f, 70)), 1.5, 0.8);
+            Vec3 c = position();
+            TitanUtil.particles(sl, ParticleTypes.CLOUD, c, 100, r / 2, 1, r / 2, 0.25);
+            TitanUtil.particles(sl, ParticleTypes.EXPLOSION, c, 6, r / 3, 0.5, r / 3, 0);
+            sl.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 8f, 0.5f);
+            sl.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 8f, 0.3f);
+            ModNetwork.shake(sl, c, Math.min(2f, distance / 10f), 140);
+        }
+        return false;
+    }
+
     @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushable() { return false; }
     @Override public boolean isPushedByFluid() { return false; }
@@ -578,19 +746,43 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     @Override protected float getSoundVolume() { return 5f; }
     @Override public float getVoicePitch() { return 0.4f; }
 
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("Interior", interiorId);
+        tag.putInt("Livery", getLivery());
+        int[] lo = new int[SLOTS];
+        for (int i = 0; i < SLOTS; i++) lo[i] = getWeapon(i).ordinal();
+        tag.putIntArray("Loadout", lo);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        interiorId = tag.getInt("Interior");
+        setLivery(tag.getInt("Livery"));
+        int[] lo = tag.getIntArray("Loadout");
+        if (lo.length == SLOTS) for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], lo[i]);
+    }
+
     // ------------------------------------------------------------------ GeckoLib
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 6, this::mainAnim));
         AnimationController<MechEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
-        for (WeaponType w : spec.weapons())
+        for (WeaponType w : WeaponType.values())
             attack.triggerableAnim(w.anim, RawAnimation.begin().thenPlay(anim(w.anim)));
+        attack.triggerableAnim("jump", RawAnimation.begin().thenPlay(anim("jump")));
         controllers.add(attack);
     }
 
     private PlayState mainAnim(AnimationState<MechEntity> state) {
         if (isDeadOrDying()) return state.setAndContinue(death);
         if (clientSpeed > 0.04 && onGround()) {
+            if (isBoosting()) {
+                state.getController().setAnimationSpeed(Mth.clamp(clientSpeed * 0.8, 0.6, 2.0));
+                return state.setAndContinue(run);
+            }
             state.getController().setAnimationSpeed(Mth.clamp(clientSpeed, 0.35, 2.0));
             return state.setAndContinue(walk);
         }
@@ -607,6 +799,12 @@ public class MechEntity extends PathfinderMob implements GeoEntity {
     public static MechEntity nearestEmpty(Player player, double range) {
         List<MechEntity> list = player.level().getEntitiesOfClass(MechEntity.class, player.getBoundingBox().inflate(range),
                 m -> m.isAlive() && !m.isVehicle());
+        return list.stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
+    }
+
+    /** Nearest mech of any kind (for the Interior key). */
+    public static MechEntity nearest(Player player, double range) {
+        List<MechEntity> list = player.level().getEntitiesOfClass(MechEntity.class, player.getBoundingBox().inflate(range), Entity::isAlive);
         return list.stream().min(Comparator.comparingDouble(player::distanceToSqr)).orElse(null);
     }
 }

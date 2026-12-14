@@ -1,0 +1,7 @@
+{
+  "type": "ironcolossi:hangar",
+  "biomes": "#ironcolossi:has_hangar",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_box",
+  "spawn_overrides": {}
+}

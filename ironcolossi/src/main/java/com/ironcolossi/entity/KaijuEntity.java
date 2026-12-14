@@ -1,0 +1,406 @@
+package com.ironcolossi.entity;
+
+import com.ironcolossi.network.ModNetwork;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.BossEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.control.MoveControl;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.util.GeckoLibUtil;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Shared brain and body for every kaiju: boss bar, emerging, target selection (mechs first), an attack
+ * state machine driven by named attacks, footsteps, crushing terrain and the long death sequence.
+ * Each attack name is also the name of its animation ("animation.&lt;id&gt;.&lt;attack&gt;").
+ */
+public abstract class KaijuEntity extends Monster implements GeoEntity {
+    private static final EntityDataAccessor<Integer> EMERGING = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
+    /** 0 = normal, 1 = running / charging, 2 = special (diving etc.) */
+    private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
+
+    protected record Attack(String name, int duration, int cooldown) {}
+
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    protected final ServerBossEvent bossEvent;
+    protected String currentAttack;
+    protected int attackTick;
+    private final Map<String, Integer> cooldowns = new HashMap<>();
+    private Vec3 wanderTarget;
+    private double lastX, lastZ;
+
+    public double clientSpeed;
+    private double stepAccum;
+    private boolean leftStep;
+
+    protected KaijuEntity(EntityType<? extends Monster> type, Level level) {
+        super(type, level);
+        setMaxUpStep(10f);
+        setPersistenceRequired();
+        this.noCulling = true;
+        this.xpReward = 500;
+        this.moveControl = new MoveControl(this) { @Override public void tick() {} };
+        this.bossEvent = (ServerBossEvent) new ServerBossEvent(getDisplayName(), barColor(), BossEvent.BossBarOverlay.NOTCHED_10).setDarkenScreen(true);
+        cooldowns.put("roar", 200);
+    }
+
+    // ------------------------------------------------------------------ to implement
+    public abstract String kaijuId();
+    protected abstract BossEvent.BossBarColor barColor();
+    protected abstract List<Attack> attacks();
+    /** Pick an attack that is ready (use {@link #ready}), or null to keep moving. */
+    protected abstract String chooseAttack(LivingEntity target, double edge);
+    /** Called every tick an attack runs (t starts at 1). */
+    protected abstract void attackTick(String name, int t, LivingEntity target);
+    /** x offset (model pixels) of the left foot, for footstep effects. */
+    protected double footX() { return 10; }
+    protected double stride() { return 20; }
+    protected float roarVolume() { return 10f; }
+
+    // ------------------------------------------------------------------ common setup
+    @Override
+    protected void registerGoals() {
+        targetSelector.addGoal(1, new HurtByTargetGoal(this, KaijuEntity.class));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, MechEntity.class, false));
+        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, false));
+    }
+
+    @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(EMERGING, 0);
+        entityData.define(MODE, 0);
+    }
+
+    public int getEmerging() { return entityData.get(EMERGING); }
+    public void setEmerging(int t) { entityData.set(EMERGING, t); }
+    public int getMode() { return entityData.get(MODE); }
+    protected void setMode(int m) { entityData.set(MODE, m); }
+
+    protected boolean ready(String attack) { return cooldowns.getOrDefault(attack, 0) <= 0; }
+    protected float dmg(float base) { return (float) (base * com.ironcolossi.Config.MONSTER_DAMAGE_MULTIPLIER.get()); }
+    protected Vec3 local(double x, double y, double z) { return TitanUtil.local(this, x, y, z); }
+
+    // ------------------------------------------------------------------ AI loop
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        bossEvent.setProgress(getHealth() / getMaxHealth());
+        setZza(0);
+        cooldowns.replaceAll((k, v) -> Math.max(0, v - 1));
+        if (getEmerging() > 0) { tickEmerge(); return; }
+
+        LivingEntity target = getTarget();
+        if (target != null && target.getVehicle() instanceof MechEntity mech) { setTarget(mech); target = mech; }
+        if (target != null && (!target.isAlive() || distanceToSqr(target) > 260 * 260)) { setTarget(null); target = null; }
+
+        if (currentAttack != null) {
+            int t = ++attackTick;
+            String name = currentAttack;
+            attackTick(name, t, target);
+            Attack a = attack(name);
+            if (a == null || t >= a.duration()) { currentAttack = null; onAttackEnd(name); }
+            return;
+        }
+        if (tickSpecial(target)) return;
+        if (target == null) { wander(); return; }
+        double edge = edgeDistance(target);
+        String choice = chooseAttack(target, edge);
+        if (choice != null && canStartAttack(target, choice)) startAttack(choice);
+        else approach(target, edge);
+    }
+
+    protected boolean canStartAttack(LivingEntity target, String name) {
+        return Math.abs(angleTo(target.getX(), target.getZ())) < 40;
+    }
+
+    /** Hook for multi-tick behaviours such as charges or flight manoeuvres. Return true to skip the normal loop. */
+    protected boolean tickSpecial(LivingEntity target) { return false; }
+    protected void onAttackEnd(String name) {}
+
+    protected void approach(LivingEntity target, double edge) {
+        turnToward(target.getX(), target.getZ(), 5f);
+        if (edge > 6) walk(1.0f);
+    }
+
+    private Attack attack(String name) {
+        for (Attack a : attacks()) if (a.name().equals(name)) return a;
+        return null;
+    }
+
+    protected void startAttack(String name) {
+        Attack a = attack(name);
+        if (a == null) return;
+        currentAttack = name;
+        attackTick = 0;
+        cooldowns.put(name, a.cooldown());
+        triggerAnim("attack", name);
+        onAttackStart(name);
+    }
+
+    protected void onAttackStart(String name) {}
+
+    protected void tickEmerge() {
+        int t = getEmerging() - 1;
+        setEmerging(t);
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+        ServerLevel sl = (ServerLevel) level();
+        if (t % 4 == 0 && t > 20) {
+            TitanUtil.particles(sl, ParticleTypes.CAMPFIRE_COSY_SMOKE, position(), 20, 14, 1, 14, 0.05);
+            TitanUtil.particles(sl, ParticleTypes.EXPLOSION, position(), 4, 12, 1, 12, 0);
+            ModNetwork.shake(sl, position(), 0.6f, 200);
+        }
+        if (t == 20) roarSound();
+    }
+
+    protected void wander() {
+        if (wanderTarget == null || random.nextInt(300) == 0 || position().distanceToSqr(wanderTarget.x, getY(), wanderTarget.z) < 100) {
+            if (random.nextInt(4) == 0) { wanderTarget = null; return; }
+            double a = random.nextDouble() * Math.PI * 2, r = 40 + random.nextDouble() * 60;
+            wanderTarget = new Vec3(getX() + Math.cos(a) * r, getY(), getZ() + Math.sin(a) * r);
+        }
+        if (wanderTarget != null) {
+            turnToward(wanderTarget.x, wanderTarget.z, 2f);
+            if (Math.abs(angleTo(wanderTarget.x, wanderTarget.z)) < 30) walk(0.6f);
+        }
+    }
+
+    protected void walk(float speedMul) {
+        setSpeed((float) getAttributeValue(Attributes.MOVEMENT_SPEED) * speedMul);
+        setZza(1f);
+    }
+
+    protected double edgeDistance(Entity t) {
+        return Math.hypot(t.getX() - getX(), t.getZ() - getZ()) - getBbWidth() / 2 - t.getBbWidth() / 2;
+    }
+
+    protected float angleTo(double x, double z) {
+        float want = (float) (Mth.atan2(z - getZ(), x - getX()) * Mth.RAD_TO_DEG) - 90f;
+        return Mth.wrapDegrees(want - getYRot());
+    }
+
+    protected void turnToward(double x, double z, float maxStep) {
+        float want = (float) (Mth.atan2(z - getZ(), x - getX()) * Mth.RAD_TO_DEG) - 90f;
+        float yaw = Mth.approachDegrees(getYRot(), want, maxStep);
+        setYRot(yaw);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+    }
+
+    // ------------------------------------------------------------------ shared attack effects
+    protected void roarSound() {
+        playAt(net.minecraft.sounds.SoundEvents.RAVAGER_ROAR, roarVolume(), 0.35f);
+        playAt(net.minecraft.sounds.SoundEvents.ENDER_DRAGON_GROWL, roarVolume(), 0.5f);
+    }
+
+    protected void playAt(SoundEvent s, float vol, float pitch) {
+        Vec3 p = local(0, 55, -30);
+        level().playSound(null, p.x, p.y, p.z, s, SoundSource.HOSTILE, vol, pitch);
+    }
+
+    /** Roar shockwave: knockback, a little damage, slowness/weakness/darkness for players. */
+    protected void roarWave(double radius) {
+        ServerLevel sl = (ServerLevel) level();
+        Vec3 c = position();
+        for (LivingEntity t : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(radius, 40, radius),
+                t -> t.isAlive() && t != this && !(t instanceof KaijuEntity))) {
+            if (t instanceof Player p) {
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 1));
+                p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 160, 0));
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0));
+            }
+            t.hurt(damageSources().mobAttack(this), 10);
+            TitanUtil.push(t, c, 2.0, 0.5);
+        }
+        for (int ring = 1; ring <= 4; ring++) {
+            for (int i = 0; i < 40; i++) {
+                double a = i / 40.0 * Math.PI * 2;
+                TitanUtil.particles(sl, ParticleTypes.SONIC_BOOM, c.add(Math.cos(a) * ring * radius / 5, 2, Math.sin(a) * ring * radius / 5), 1, 0, 0, 0, 0);
+            }
+        }
+        ModNetwork.shake(sl, c, 1.8f, 220);
+    }
+
+    // ------------------------------------------------------------------ ticking
+    @Override
+    public void tick() {
+        super.tick();
+        yBodyRot = getYRot();
+        if (!level().isClientSide) {
+            double dx = getX() - lastX, dz = getZ() - lastZ;
+            if (tickCount % 4 == 0 && isAlive() && getEmerging() <= 0 && onGround()) TitanUtil.crush(this, dx, dz);
+            lastX = getX(); lastZ = getZ();
+        } else {
+            double moved = Math.hypot(getX() - xo, getZ() - zo);
+            clientSpeed = clientSpeed * 0.7 + moved * 0.3;
+            clientTick(moved);
+        }
+    }
+
+    protected void clientTick(double moved) {
+        if (onGround() && !isDeadOrDying() && getEmerging() <= 0) {
+            stepAccum += moved;
+            if (stepAccum > (getMode() == 1 ? stride() * 0.7 : stride())) {
+                stepAccum = 0;
+                leftStep = !leftStep;
+                MechEntity.footstep(this, local(leftStep ? footX() : -footX(), 0, 0), getMode() == 1 ? 1.0f : 0.7f);
+            }
+        }
+    }
+
+    @Override
+    protected float tickHeadTurn(float yRot, float amount) {
+        return amount;
+    }
+
+    @Override
+    protected void tickDeath() {
+        ++deathTime;
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (deathTime == 40) {
+            ModNetwork.shake(sl, position(), 2.2f, 220);
+            TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, local(-40, 10, 0), 4, 10, 4, 20, 0);
+            level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 10f, 0.4f);
+        }
+        if (deathTime % 5 == 0) TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 20, 0), 20, 12, 12, 12, 0.05);
+        if (deathTime >= 90 && !isRemoved()) {
+            TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 15, 0), 400, 20, 12, 30, 0.1);
+            level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.ENDER_DRAGON_DEATH, SoundSource.HOSTILE, 6f, 0.6f);
+            remove(RemovalReason.KILLED);
+        }
+    }
+
+    // ------------------------------------------------------------------ damage, boss bar, misc
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (getEmerging() > 0) return false;
+        if (source.getEntity() instanceof KaijuEntity) return false; // kaiju don't fight each other
+        if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !TitanUtil.isTitanDamage(source)) amount *= 0.3f;
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public boolean isInvulnerableTo(DamageSource s) {
+        return s.is(DamageTypes.IN_WALL) || s.is(DamageTypes.CRAMMING) || s.is(DamageTypes.DROWN)
+                || s.is(DamageTypes.CACTUS) || s.is(DamageTypes.SWEET_BERRY_BUSH) || s.is(DamageTypes.FALL) || super.isInvulnerableTo(s);
+    }
+
+    @Override public void startSeenByPlayer(ServerPlayer player) { super.startSeenByPlayer(player); bossEvent.addPlayer(player); }
+    @Override public void stopSeenByPlayer(ServerPlayer player) { super.stopSeenByPlayer(player); bossEvent.removePlayer(player); }
+
+    @Override
+    public void setCustomName(Component name) {
+        super.setCustomName(name);
+        bossEvent.setName(getDisplayName());
+    }
+
+    @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
+    @Override public boolean canBreatheUnderwater() { return true; }
+    @Override public boolean isPushable() { return false; }
+    @Override public boolean isPushedByFluid() { return false; }
+    @Override public boolean canBeLeashed(Player p) { return false; }
+    @Override public boolean removeWhenFarAway(double d) { return false; }
+    @Override public boolean canChangeDimensions() { return false; }
+    @Override protected void doPush(Entity e) {}
+    @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(60, 20, 70); }
+    @Override public int getAmbientSoundInterval() { return 220; }
+    @Override protected float getSoundVolume() { return 8f; }
+    @Override public float getVoicePitch() { return 0.35f; }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("Emerging", getEmerging());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        setEmerging(tag.getInt("Emerging"));
+        if (hasCustomName()) bossEvent.setName(getDisplayName());
+    }
+
+    // ------------------------------------------------------------------ GeckoLib
+    protected String anim(String name) { return "animation." + kaijuId() + "." + name; }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        RawAnimation idle = RawAnimation.begin().thenLoop(anim("idle"));
+        RawAnimation walk = RawAnimation.begin().thenLoop(anim("walk"));
+        RawAnimation run = RawAnimation.begin().thenLoop(anim("run"));
+        RawAnimation emerge = RawAnimation.begin().thenPlay(anim("emerge"));
+        RawAnimation death = RawAnimation.begin().thenPlayAndHold(anim("death"));
+        controllers.add(new AnimationController<>(this, "main", 6, state -> mainAnim(state, idle, walk, run, emerge, death)));
+        AnimationController<KaijuEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
+        for (Attack a : attacks()) attack.triggerableAnim(a.name(), RawAnimation.begin().thenPlay(anim(a.name())));
+        controllers.add(attack);
+    }
+
+    protected PlayState mainAnim(AnimationState<KaijuEntity> state, RawAnimation idle, RawAnimation walk, RawAnimation run,
+                                 RawAnimation emerge, RawAnimation death) {
+        if (isDeadOrDying()) return state.setAndContinue(death);
+        if (getEmerging() > 0) { state.getController().setAnimationSpeed(1.0); return state.setAndContinue(emerge); }
+        if (getMode() >= 1) { state.getController().setAnimationSpeed(1.0); return state.setAndContinue(run); }
+        if (clientSpeed > 0.04) {
+            state.getController().setAnimationSpeed(Mth.clamp(clientSpeed * 1.2, 0.35, 2.0));
+            return state.setAndContinue(walk);
+        }
+        state.getController().setAnimationSpeed(1.0);
+        return state.setAndContinue(idle);
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() { return cache; }
+
+    /** Places this kaiju so it bursts out of the ground (or swoops down) about 70 blocks in front of the given entity. */
+    public void arriveNear(ServerLevel level, Entity near) {
+        Vec3 look = near.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z);
+        flat = flat.lengthSqr() < 0.01 ? new Vec3(0, 0, 1) : flat.normalize();
+        double x = near.getX() + flat.x * 70, z = near.getZ() + flat.z * 70;
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(x), Mth.floor(z));
+        float yaw = (float) (Mth.atan2(near.getZ() - z, near.getX() - x) * Mth.RAD_TO_DEG) - 90f;
+        moveTo(x, y + arrivalHeight(), z, yaw, 0);
+        yBodyRot = yaw;
+        yHeadRot = yaw;
+        setEmerging(80);
+        level.addFreshEntity(this);
+    }
+
+    protected double arrivalHeight() { return 0; }
+}

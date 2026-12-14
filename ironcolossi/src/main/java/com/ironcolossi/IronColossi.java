@@ -1,7 +1,9 @@
 package com.ironcolossi;
 
 import com.ironcolossi.network.ModNetwork;
+import com.ironcolossi.registry.ModBlocks;
 import com.ironcolossi.registry.ModEntities;
+import com.ironcolossi.world.ModStructures;
 import com.ironcolossi.registry.ModItems;
 import com.ironcolossi.registry.ModTabs;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -17,8 +19,11 @@ public class IronColossi {
 
     public IronColossi() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ModBlocks.BLOCKS.register(bus);
         ModEntities.ENTITIES.register(bus);
         ModItems.ITEMS.register(bus);
+        ModStructures.TYPES.register(bus);
+        ModStructures.PIECES.register(bus);
         ModTabs.TABS.register(bus);
         bus.addListener(this::commonSetup);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);

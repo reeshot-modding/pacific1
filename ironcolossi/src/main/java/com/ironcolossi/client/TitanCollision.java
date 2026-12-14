@@ -5,7 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.ironcolossi.IronColossi;
-import com.ironcolossi.entity.GravemawEntity;
+import com.ironcolossi.entity.KaijuEntity;
 import com.ironcolossi.entity.MechEntity;
 import com.ironcolossi.entity.TitanUtil;
 import net.minecraft.client.Minecraft;
@@ -35,7 +35,7 @@ public final class TitanCollision {
         if (p.isSpectator() || p.noPhysics || p.getAbilities().flying) return;
         List<LivingEntity> titans = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(110),
                 e -> TitanUtil.isTitan(e) && e.isAlive() && !e.isDeadOrDying() && p.getVehicle() != e
-                        && !(e instanceof GravemawEntity g && g.getEmerging() > 0));
+                        && !(e instanceof KaijuEntity k && k.getEmerging() > 0));
         for (LivingEntity titan : titans) {
             for (AABB box : worldBoxes(titan)) resolve(p, box);
         }
@@ -70,7 +70,7 @@ public final class TitanCollision {
 
     /** The titan's rest-pose boxes in world space, rotated to its facing. */
     public static List<AABB> worldBoxes(LivingEntity titan) {
-        String id = titan instanceof MechEntity m ? m.getSpec().id() : "gravemaw";
+        String id = titan instanceof MechEntity m ? m.getSpec().id() : titan instanceof KaijuEntity k ? k.kaijuId() : "gravemaw";
         double[][] boxes = SHAPES.computeIfAbsent(id, TitanCollision::load);
         float yaw = titan.yBodyRot * Mth.DEG_TO_RAD;
         double c = Math.abs(Mth.cos(yaw)), s = Math.abs(Mth.sin(yaw));

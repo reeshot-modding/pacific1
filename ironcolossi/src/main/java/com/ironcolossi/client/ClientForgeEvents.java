@@ -30,27 +30,34 @@ public class ClientForgeEvents {
         if (mc.player == null) return;
         TitanCamera.tick(mc);
         MechEntity mech = mc.player.getVehicle() instanceof MechEntity m ? m : null;
+        TargetLock.tick(mc, mech);
 
         while (ModKeys.BOARD.consumeClick()) {
             if (mech == null && mc.player.getVehicle() == null) ModNetwork.CHANNEL.sendToServer(PilotPacket.board());
         }
-        while (ModKeys.CAMERA.consumeClick()) {
-            if (mech != null) TitanCamera.toggle(mc);
-        }
+        while (ModKeys.INTERIOR.consumeClick()) ModNetwork.CHANNEL.sendToServer(PilotPacket.interior());
+        while (ModKeys.CAMERA.consumeClick()) { if (mech != null) TitanCamera.toggle(mc); }
+        while (ModKeys.LOCK.consumeClick()) { if (mech != null) TargetLock.cycle(mc, mech); }
         for (int i = 0; i < ModKeys.WEAPONS.length; i++) {
-            while (ModKeys.WEAPONS[i].consumeClick()) {
-                if (mech != null) fire(mech, i);
-            }
+            while (ModKeys.WEAPONS[i].consumeClick()) { if (mech != null) fire(mech, i); }
         }
-        if (mech != null && mc.player.tickCount % 2 == 0) {
-            ModNetwork.CHANNEL.sendToServer(PilotPacket.aim(TitanCamera.crosshairTarget(mc, mech)));
+        if (mech != null) {
+            // boost while sprint is held and there is energy; regenerate otherwise
+            boolean wantBoost = mc.options.keySprint.isDown() && mc.player.zza > 0;
+            if (wantBoost && mech.boostEnergy > 0) mech.boostEnergy = Math.max(0, mech.boostEnergy - 1.2f);
+            else mech.boostEnergy = Math.min(100, mech.boostEnergy + 0.5f);
+            boolean boosting = wantBoost && mech.boostEnergy > 0;
+            mech.freeLook = ModKeys.FREE_LOOK.isDown();
+            mech.setLockId(TargetLock.id());
+            mech.setBoosting(boosting);
+            if (mc.player.tickCount % 2 == 0)
+                ModNetwork.CHANNEL.sendToServer(PilotPacket.aim(TitanCamera.crosshairTarget(mc, mech), TargetLock.id(), boosting));
         }
     }
 
     private static void fire(MechEntity mech, int slot) {
-        if (slot >= mech.getSpec().weapons().size()) return;
-        WeaponType w = mech.getSpec().weapons().get(slot);
-        // movement of a piloted mech is simulated on this client, so jumps and dashes are applied here
+        WeaponType w = mech.getWeapon(slot);
+        // a piloted mech's movement is simulated on this client, so jumps and dashes are applied here
         if (w.impulse != WeaponType.Impulse.NONE && mech.getCooldown(slot) == 0 && mech.getActiveSlot() < 0 && mech.onGround()) {
             Vec3 fwd = Vec3.directionFromRotation(0, mech.getYRot());
             if (w.impulse == WeaponType.Impulse.DASH) mech.setDeltaMovement(fwd.scale(3.5).add(0, 0.7, 0));

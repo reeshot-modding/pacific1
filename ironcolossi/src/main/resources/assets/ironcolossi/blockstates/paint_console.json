@@ -1,0 +1,19 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "ironcolossi:block/paint_console"
+  },
+  "facing=east": {
+   "model": "ironcolossi:block/paint_console",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "ironcolossi:block/paint_console",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "ironcolossi:block/paint_console",
+   "y": 270
+  }
+ }
+}

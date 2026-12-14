@@ -1,7 +1,9 @@
 package com.ironcolossi.registry;
 
 import com.ironcolossi.IronColossi;
+import com.ironcolossi.entity.CragbackEntity;
 import com.ironcolossi.entity.GravemawEntity;
+import com.ironcolossi.entity.SkyreaverEntity;
 import com.ironcolossi.entity.MechEntity;
 import com.ironcolossi.entity.MechSpec;
 import com.ironcolossi.entity.TitanProjectile;
@@ -39,6 +41,16 @@ public class ModEntities {
                     .sized(20f, 80f).clientTrackingRange(20).updateInterval(1).fireImmune()
                     .build("gravemaw"));
 
+    public static final RegistryObject<EntityType<CragbackEntity>> CRAGBACK = ENTITIES.register("cragback",
+            () -> EntityType.Builder.of(CragbackEntity::new, MobCategory.MONSTER)
+                    .sized(26f, 72f).clientTrackingRange(20).updateInterval(1).fireImmune()
+                    .build("cragback"));
+
+    public static final RegistryObject<EntityType<SkyreaverEntity>> SKYREAVER = ENTITIES.register("skyreaver",
+            () -> EntityType.Builder.of(SkyreaverEntity::new, MobCategory.MONSTER)
+                    .sized(28f, 70f).clientTrackingRange(24).updateInterval(1).fireImmune()
+                    .build("skyreaver"));
+
     public static final RegistryObject<EntityType<TitanProjectile>> TITAN_PROJECTILE = ENTITIES.register("titan_projectile",
             () -> EntityType.Builder.<TitanProjectile>of(TitanProjectile::new, MobCategory.MISC)
                     .sized(2.5f, 2.5f).clientTrackingRange(16).updateInterval(1)
@@ -48,5 +60,7 @@ public class ModEntities {
     public static void attributes(EntityAttributeCreationEvent event) {
         MECHS.forEach((spec, type) -> event.put(type.get(), MechEntity.createAttributes(spec).build()));
         event.put(GRAVEMAW.get(), GravemawEntity.createAttributes().build());
+        event.put(CRAGBACK.get(), CragbackEntity.createAttributes().build());
+        event.put(SKYREAVER.get(), SkyreaverEntity.createAttributes().build());
     }
 }

@@ -15,7 +15,10 @@ public final class ModKeys {
             key("weapon5", GLFW.GLFW_KEY_B),
     };
     public static final KeyMapping BOARD = key("board", GLFW.GLFW_KEY_R);
+    public static final KeyMapping INTERIOR = key("interior", GLFW.GLFW_KEY_I);
     public static final KeyMapping CAMERA = key("camera", GLFW.GLFW_KEY_G);
+    public static final KeyMapping LOCK = key("lock", GLFW.GLFW_KEY_Y);
+    public static final KeyMapping FREE_LOOK = key("free_look", GLFW.GLFW_KEY_LEFT_ALT);
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.ironcolossi." + name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, code, CATEGORY);

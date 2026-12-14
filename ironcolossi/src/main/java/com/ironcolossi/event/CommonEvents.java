@@ -7,6 +7,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -27,6 +28,13 @@ public class CommonEvents {
         if (attacker != null && attacker != mech && attacker != victim && !s.is(DamageTypeTags.IS_EXPLOSION)) {
             mech.hurt(s, event.getAmount());
         }
+    }
+
+    @SubscribeEvent
+    public static void serverTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        com.ironcolossi.interior.Interiors.tick(event.getServer());
+        com.ironcolossi.world.HangarJobs.tick();
     }
 
     /** Titans (and their pilots) are not hurt by their own explosions. */

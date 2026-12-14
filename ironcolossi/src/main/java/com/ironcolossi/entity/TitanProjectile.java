@@ -32,9 +32,11 @@ import org.joml.Vector3f;
 
 /** One entity class for every titan-scale projectile: plasma bolts, homing missiles and acid globs. */
 public class TitanProjectile extends AbstractHurtingProjectile {
-    public enum Kind { PLASMA, MISSILE, ACID, FLAK, BEAM, MAGMA }
+    public enum Kind { PLASMA, MISSILE, ACID, FLAK, BEAM, MAGMA, SHARD }
 
     public static final double MAGMA_GRAVITY = 0.05;
+    public static final double SHARD_GRAVITY = 0.04;
+    private static final DustParticleOptions SHARD_DUST = new DustParticleOptions(new Vector3f(0.24f, 1f, 0.88f), 2.5f);
 
     private static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(TitanProjectile.class, EntityDataSerializers.INT);
     private static final DustParticleOptions PLASMA_DUST = new DustParticleOptions(new Vector3f(0.36f, 1f, 0.81f), 4f);
@@ -81,7 +83,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
     @Override
     public void tick() {
         if (!level().isClientSide) {
-            int maxLife = getKind() == Kind.MISSILE || getKind() == Kind.MAGMA ? 160 : 100;
+            int maxLife = getKind() == Kind.MISSILE || getKind() == Kind.MAGMA || getKind() == Kind.SHARD ? 160 : 100;
             if (++life > maxLife) { detonate(position()); discard(); return; }
             if (getKind() == Kind.MISSILE && life > 6) steer();
         } else {
@@ -90,6 +92,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
         // arcing projectiles fall (both sides, so the client path matches the server)
         if (getKind() == Kind.ACID) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0));
         if (getKind() == Kind.MAGMA) setDeltaMovement(getDeltaMovement().add(0, -MAGMA_GRAVITY, 0));
+        if (getKind() == Kind.SHARD) setDeltaMovement(getDeltaMovement().add(0, -SHARD_GRAVITY, 0));
         super.tick();
     }
 
@@ -120,6 +123,11 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 l.addAlwaysVisibleParticle(MISSILE_DUST, p.x, p.y, p.z, 0, 0, 0);
                 l.addAlwaysVisibleParticle(ParticleTypes.FLAME, p.x + back.x, p.y + back.y, p.z + back.z, rand(0.05), rand(0.05), rand(0.05));
                 l.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x + back.x * 2, p.y + back.y * 2, p.z + back.z * 2, 0, 0.02, 0);
+            }
+            case SHARD -> {
+                for (int i = 0; i < 4; i++)
+                    l.addAlwaysVisibleParticle(SHARD_DUST, p.x + rand(0.8), p.y + rand(0.8), p.z + rand(0.8), 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
             }
             case FLAK -> {
                 l.addAlwaysVisibleParticle(ParticleTypes.SMALL_FLAME, p.x, p.y, p.z, 0, 0, 0);
@@ -167,7 +175,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
         if (!(level() instanceof ServerLevel sl)) return;
         Entity owner = getOwner();
         LivingEntity livingOwner = owner instanceof LivingEntity le ? le : null;
-        double multD = livingOwner instanceof GravemawEntity ? Config.MONSTER_DAMAGE_MULTIPLIER.get() : Config.MECH_DAMAGE_MULTIPLIER.get();
+        double multD = livingOwner instanceof KaijuEntity ? Config.MONSTER_DAMAGE_MULTIPLIER.get() : Config.MECH_DAMAGE_MULTIPLIER.get();
         float mult = (float) multD;
         switch (getKind()) {
             case PLASMA -> {
@@ -185,6 +193,12 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
                 TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
                 ModNetwork.shake(sl, at, 0.4f, 80);
+            }
+            case SHARD -> {
+                sl.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.MOB);
+                blast(at, 5, 34 * mult, livingOwner);
+                TitanUtil.particles(sl, SHARD_DUST, at, 40, 2, 2, 2, 0.2);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 5f, 0.6f);
             }
             case FLAK -> {
                 sl.explode(this, at.x, at.y, at.z, 1.5f, Level.ExplosionInteraction.MOB);

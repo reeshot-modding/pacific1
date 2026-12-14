@@ -19,5 +19,13 @@ public class ModTabs {
                 for (RegistryObject<Item> core : ModItems.MECH_CORES) out.accept(core.get());
                 out.accept(ModItems.ABYSSAL_LURE.get());
                 out.accept(ModItems.GRAVEMAW_SPAWN_EGG.get());
+                out.accept(ModItems.CRAGBACK_SPAWN_EGG.get());
+                out.accept(ModItems.SKYREAVER_SPAWN_EGG.get());
+                out.accept(ModItems.HANGAR_KIT.get());
+                out.accept(ModBlocks.PILOT_SEAT.get());
+                out.accept(ModBlocks.MECH_HATCH.get());
+                out.accept(ModBlocks.LOADOUT_CONSOLE.get());
+                out.accept(ModBlocks.PAINT_CONSOLE.get());
+                out.accept(ModBlocks.STATUS_CONSOLE.get());
             }).build());
 }
