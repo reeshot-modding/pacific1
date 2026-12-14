@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "AAA",
+  "ANA",
+  "III"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "N": {
+   "item": "minecraft:anvil"
+  },
+  "I": {
+   "item": "minecraft:iron_block"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:repair_station",
+  "count": 1
+ }
+}

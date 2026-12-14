@@ -58,6 +58,8 @@ public class SkyreaverEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "skyreaver"; }
+    @Override public Vec3 headPoint() { return local(0, 70, -38); }
+    @Override protected Vector3f ichorColor() { return new Vector3f(0.37f, 0.84f, 1f); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.PURPLE; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
     @Override protected double arrivalHeight() { return 110; }

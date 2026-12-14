@@ -43,6 +43,7 @@ public class GravemawEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "gravemaw"; }
+    @Override public Vec3 headPoint() { return local(0, 62, -32); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.GREEN; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
 

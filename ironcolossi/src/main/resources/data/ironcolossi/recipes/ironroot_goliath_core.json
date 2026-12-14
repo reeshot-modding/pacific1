@@ -1,0 +1,27 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "ACA",
+  "ARA",
+  "AXA"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "C": {
+   "item": "minecraft:mossy_cobblestone"
+  },
+  "R": {
+   "item": "ironcolossi:reactor_core"
+  },
+  "X": {
+   "item": "minecraft:anvil"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:ironroot_goliath_core",
+  "count": 1
+ }
+}

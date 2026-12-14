@@ -32,7 +32,7 @@ import org.joml.Vector3f;
 
 /** One entity class for every titan-scale projectile: plasma bolts, homing missiles and acid globs. */
 public class TitanProjectile extends AbstractHurtingProjectile {
-    public enum Kind { PLASMA, MISSILE, ACID, FLAK, BEAM, MAGMA, SHARD }
+    public enum Kind { PLASMA, MISSILE, ACID, FLAK, BEAM, MAGMA, SHARD, WEB }
 
     public static final double MAGMA_GRAVITY = 0.05;
     public static final double SHARD_GRAVITY = 0.04;
@@ -124,6 +124,11 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 l.addAlwaysVisibleParticle(ParticleTypes.FLAME, p.x + back.x, p.y + back.y, p.z + back.z, rand(0.05), rand(0.05), rand(0.05));
                 l.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x + back.x * 2, p.y + back.y * 2, p.z + back.z * 2, 0, 0.02, 0);
             }
+            case WEB -> {
+                for (int i = 0; i < 4; i++)
+                    l.addAlwaysVisibleParticle(ParticleTypes.WHITE_ASH, p.x + rand(0.8), p.y + rand(0.8), p.z + rand(0.8), 0, 0, 0);
+                l.addAlwaysVisibleParticle(ParticleTypes.ITEM_SLIME, p.x, p.y, p.z, 0, 0, 0);
+            }
             case SHARD -> {
                 for (int i = 0; i < 4; i++)
                     l.addAlwaysVisibleParticle(SHARD_DUST, p.x + rand(0.8), p.y + rand(0.8), p.z + rand(0.8), 0, 0, 0);
@@ -193,6 +198,16 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
                 TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
                 ModNetwork.shake(sl, at, 0.4f, 80);
+            }
+            case WEB -> {
+                blast(at, 6, 18 * mult, livingOwner);
+                for (LivingEntity t : level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(8))) {
+                    if (livingOwner != null && TitanUtil.isFriendly(livingOwner, t)) continue;
+                    t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 3));
+                }
+                TitanUtil.particles(sl, new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,
+                        net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState()), at, 120, 5, 3, 5, 0.2);
+                sl.playSound(null, at.x, at.y, at.z, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 6f, 0.5f);
             }
             case SHARD -> {
                 sl.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.MOB);

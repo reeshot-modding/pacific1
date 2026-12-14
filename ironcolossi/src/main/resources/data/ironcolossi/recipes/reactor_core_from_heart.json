@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "category": "misc",
+ "ingredients": [
+  {
+   "item": "ironcolossi:kaiju_heart"
+  },
+  {
+   "item": "ironcolossi:titan_alloy"
+  },
+  {
+   "item": "ironcolossi:titan_alloy"
+  },
+  {
+   "item": "ironcolossi:kaiju_crystal"
+  }
+ ],
+ "result": {
+  "item": "ironcolossi:reactor_core",
+  "count": 1
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "AAA",
+  "IMI",
+  "III"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "I": {
+   "item": "minecraft:iron_block"
+  },
+  "M": {
+   "item": "minecraft:map"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:hangar_kit",
+  "count": 1
+ }
+}

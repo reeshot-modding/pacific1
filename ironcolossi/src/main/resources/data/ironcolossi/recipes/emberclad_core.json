@@ -1,0 +1,27 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "ACA",
+  "ARA",
+  "AXA"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "C": {
+   "item": "minecraft:nether_bricks"
+  },
+  "R": {
+   "item": "ironcolossi:reactor_core"
+  },
+  "X": {
+   "item": "minecraft:magma_block"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:emberclad_core",
+  "count": 1
+ }
+}

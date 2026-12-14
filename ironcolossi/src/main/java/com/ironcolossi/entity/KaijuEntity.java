@@ -1,6 +1,7 @@
 package com.ironcolossi.entity;
 
 import com.ironcolossi.network.ModNetwork;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -22,6 +23,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -43,6 +45,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import org.joml.Vector3f;
 
 /**
  * Shared brain and body for every kaiju: boss bar, emerging, target selection (mechs first), an attack
@@ -53,6 +57,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     private static final EntityDataAccessor<Integer> EMERGING = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
     /** 0 = normal, 1 = running / charging, 2 = special (diving etc.) */
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> ENRAGED = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final UUID ENRAGE_SPEED = UUID.fromString("5b8e3c9a-1f2d-4c8e-9a1b-7e6d5c4b3a21");
 
     protected record Attack(String name, int duration, int cooldown) {}
 
@@ -105,12 +111,21 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         super.defineSynchedData();
         entityData.define(EMERGING, 0);
         entityData.define(MODE, 0);
+        entityData.define(ENRAGED, false);
     }
 
     public int getEmerging() { return entityData.get(EMERGING); }
     public void setEmerging(int t) { entityData.set(EMERGING, t); }
     public int getMode() { return entityData.get(MODE); }
     protected void setMode(int m) { entityData.set(MODE, m); }
+
+    public boolean isEnraged() { return entityData.get(ENRAGED); }
+
+    /** World position of the head: projectile hits near it count as weak-point hits. */
+    public Vec3 headPoint() { return local(0, 62, -32); }
+
+    /** Colour of the glowing ichor this kaiju bleeds. */
+    protected Vector3f ichorColor() { return new Vector3f(0.78f, 1f, 0.23f); }
 
     protected boolean ready(String attack) { return cooldowns.getOrDefault(attack, 0) <= 0; }
     protected float dmg(float base) { return (float) (base * com.ironcolossi.Config.MONSTER_DAMAGE_MULTIPLIER.get()); }
@@ -122,7 +137,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         super.customServerAiStep();
         bossEvent.setProgress(getHealth() / getMaxHealth());
         setZza(0);
-        cooldowns.replaceAll((k, v) -> Math.max(0, v - 1));
+        cooldowns.replaceAll((k, v) -> Math.max(0, v - (isEnraged() ? 2 : 1)));
+        if (!isEnraged() && getHealth() < getMaxHealth() * 0.4f && isAlive()) enrage();
         if (getEmerging() > 0) { tickEmerge(); return; }
 
         LivingEntity target = getTarget();
@@ -174,6 +190,22 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     }
 
     protected void onAttackStart(String name) {}
+
+    /** Below 40% health a kaiju enrages: faster, attacks twice as often, and it lets the world know. */
+    protected void enrage() {
+        entityData.set(ENRAGED, true);
+        var speed = getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && speed.getModifier(ENRAGE_SPEED) == null)
+            speed.addPermanentModifier(new AttributeModifier(ENRAGE_SPEED, "Kaiju enrage", 0.3, AttributeModifier.Operation.MULTIPLY_BASE));
+        roarSound();
+        if (level() instanceof ServerLevel sl) {
+            TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 4f), position().add(0, 40, 0), 200, 15, 25, 15, 0.2);
+            ModNetwork.shake(sl, position(), 1.5f, 200);
+            for (ServerPlayer p : sl.players())
+                if (p.distanceToSqr(this) < 300 * 300)
+                    p.displayClientMessage(Component.translatable("message.ironcolossi.enraged", getDisplayName()).withStyle(net.minecraft.ChatFormatting.DARK_RED), true);
+        }
+    }
 
     protected void tickEmerge() {
         int t = getEmerging() - 1;
@@ -273,6 +305,10 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     }
 
     protected void clientTick(double moved) {
+        if (isEnraged() && tickCount % 2 == 0 && !isDeadOrDying()) {
+            Vec3 p = position().add((random.nextDouble() - 0.5) * getBbWidth(), random.nextDouble() * getBbHeight(), (random.nextDouble() - 0.5) * getBbWidth());
+            level().addAlwaysVisibleParticle(new DustParticleOptions(ichorColor(), 2.5f), p.x, p.y, p.z, 0, 0.05, 0);
+        }
         if (onGround() && !isDeadOrDying() && getEmerging() <= 0) {
             stepAccum += moved;
             if (stepAccum > (getMode() == 1 ? stride() * 0.7 : stride())) {
@@ -311,7 +347,23 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (getEmerging() > 0) return false;
         if (source.getEntity() instanceof KaijuEntity) return false; // kaiju don't fight each other
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !TitanUtil.isTitanDamage(source)) amount *= 0.3f;
-        return super.hurt(source, amount);
+        boolean weak = false;
+        Vec3 at = source.getSourcePosition();
+        if (at != null && source.getDirectEntity() instanceof TitanProjectile && at.distanceTo(headPoint()) < 14) {
+            amount *= 1.6f;                                  // head shots hurt more
+            weak = true;
+        }
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && level() instanceof ServerLevel sl) {
+            Vec3 p = at != null ? at : position().add(0, getBbHeight() * 0.5, 0);
+            TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 3f), p, (int) Math.min(80, 10 + amount), 2, 2, 2, 0.4);
+            if (weak) {
+                TitanUtil.particles(sl, ParticleTypes.CRIT, p, 40, 2, 2, 2, 0.8);
+                if (source.getEntity() instanceof MechEntity m && m.getControllingPassenger() instanceof ServerPlayer pilot)
+                    pilot.displayClientMessage(Component.translatable("message.ironcolossi.weak_point").withStyle(net.minecraft.ChatFormatting.GOLD), true);
+            }
+        }
+        return hurt;
     }
 
     @Override

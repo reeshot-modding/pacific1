@@ -379,6 +379,20 @@ def pattern(name, w, h, base):
     elif name == "belly_bands":
         for y in range(h):
             for x in range(w): put(x, y, "belly" if y % 2 == 0 else "belly2")
+    elif name == "eggs":
+        for y in range(h):
+            for x in range(w):
+                put(x, y, "lamp" if (x + 2 * y) % 4 == 0 and 0 < y < h - 1 else base)
+    elif name == "many_eyes":
+        for x in range(1, w - 1, 2):
+            put(x, 2, "eye")
+        for x in range(2, w - 2, 3):
+            put(x, 3, "eye")
+        put(w // 2 - 1, h - 2, "dark"); put(w // 2, h - 2, "dark")
+    elif name == "magma_cracks":
+        for y in range(h):
+            for x in range(w):
+                put(x, y, "magma" if (x * 7 + y * 3) % 5 == 0 else base)
     elif name == "mouth":
         for y in range(h):
             for x in range(w): put(x, y, "flesh")

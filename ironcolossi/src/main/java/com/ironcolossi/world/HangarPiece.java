@@ -92,6 +92,10 @@ public class HangarPiece extends StructurePiece {
                 placeBlock(level, ((z / 2) & 1) == 0 ? yellow : black, c + 29, 0, z, chunk);
             }
             generateBox(level, chunk, c - 1, 0, 1, c + 1, 0, 6, yellow, yellow, false);   // centre line to the door
+            for (int side : new int[]{-1, 1}) {                  // repair stations at the back corners of each bay
+                placeBlock(level, com.ironcolossi.registry.ModBlocks.REPAIR_STATION.get().defaultBlockState(), c + side * 26, 1, 56, chunk);
+                placeBlock(level, light, c + side * 26, 2, 56, chunk);
+            }
         }
 
         // ---- walls, bands, windows

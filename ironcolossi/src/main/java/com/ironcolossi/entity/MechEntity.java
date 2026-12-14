@@ -628,6 +628,19 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         visualYO = Double.isNaN(visualY) ? getY() : visualY;
         if (Double.isNaN(visualY) || Math.abs(getY() - visualY) > 14) visualY = getY();
         else visualY += (getY() - visualY) * 0.3;
+        float hp = getHealth() / getMaxHealth();
+        if (hp < 0.6f && isAlive() && tickCount % (hp < 0.3f ? 2 : 5) == 0) {
+            Vec3 p = TitanUtil.local(this, (random.nextDouble() - 0.5) * 30, 20 + random.nextDouble() * 50, (random.nextDouble() - 0.5) * 14);
+            level().addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x, p.y, p.z, 0, 0.12, 0);
+            if (hp < 0.4f) level().addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, random.nextGaussian() * 0.3, 0.2, random.nextGaussian() * 0.3);
+            if (hp < 0.25f) {
+                level().addAlwaysVisibleParticle(ParticleTypes.FLAME, p.x, p.y, p.z, 0, 0.05, 0);
+                if (random.nextInt(30) == 0) {
+                    level().addAlwaysVisibleParticle(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 0, 0, 0);
+                    level().playLocalSound(p.x, p.y, p.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 2f, 1.4f, false);
+                }
+            }
+        }
         if (getFortified() > 0 && tickCount % 3 == 0) {
             Vec3 p = position().add((random.nextDouble() - 0.5) * spec.width(), random.nextDouble() * 70, (random.nextDouble() - 0.5) * spec.width());
             level().addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 0, 0, 0);

@@ -1,0 +1,27 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "ACA",
+  "ARA",
+  "AXA"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "C": {
+   "item": "minecraft:quartz_block"
+  },
+  "R": {
+   "item": "ironcolossi:reactor_core"
+  },
+  "X": {
+   "item": "minecraft:phantom_membrane"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:skylance_core",
+  "count": 1
+ }
+}

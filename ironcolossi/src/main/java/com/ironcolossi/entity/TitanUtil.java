@@ -54,7 +54,9 @@ public final class TitanUtil {
     }
 
     public static boolean isFriendly(Entity attacker, Entity target) {
-        return target == attacker || attacker.hasPassenger(target) || target.hasPassenger(attacker)
+        boolean kaijuSide = (attacker instanceof KaijuEntity || attacker instanceof ParasiteEntity)
+                && (target instanceof KaijuEntity || target instanceof ParasiteEntity);
+        return kaijuSide || target == attacker || attacker.hasPassenger(target) || target.hasPassenger(attacker)
                 || (attacker.getVehicle() != null && attacker.getVehicle() == target);
     }
 

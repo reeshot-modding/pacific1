@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "ALA",
+  "LHL",
+  "ALA"
+ ],
+ "key": {
+  "A": {
+   "item": "ironcolossi:titan_alloy"
+  },
+  "L": {
+   "item": "minecraft:sea_lantern"
+  },
+  "H": {
+   "item": "minecraft:heart_of_the_sea"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:reactor_core",
+  "count": 1
+ }
+}

@@ -22,6 +22,10 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.GRAVEMAW.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.CRAGBACK.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.SKYREAVER.get(), KaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.TIDEWRATH.get(), KaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.MAGMAROTH.get(), KaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.BROODMOTHER.get(), KaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.PARASITE.get(), com.ironcolossi.client.renderer.ParasiteRenderer::new);
         event.registerEntityRenderer(ModEntities.TITAN_PROJECTILE.get(), NoopRenderer::new);
     }
 

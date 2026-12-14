@@ -21,7 +21,16 @@ public class ModTabs {
                 out.accept(ModItems.GRAVEMAW_SPAWN_EGG.get());
                 out.accept(ModItems.CRAGBACK_SPAWN_EGG.get());
                 out.accept(ModItems.SKYREAVER_SPAWN_EGG.get());
+                out.accept(ModItems.TIDEWRATH_SPAWN_EGG.get());
+                out.accept(ModItems.MAGMAROTH_SPAWN_EGG.get());
+                out.accept(ModItems.BROODMOTHER_SPAWN_EGG.get());
+                out.accept(ModItems.KAIJU_CRYSTAL.get());
+                out.accept(ModItems.KAIJU_HIDE.get());
+                out.accept(ModItems.KAIJU_HEART.get());
+                out.accept(ModItems.TITAN_ALLOY.get());
+                out.accept(ModItems.REACTOR_CORE.get());
                 out.accept(ModItems.HANGAR_KIT.get());
+                out.accept(ModBlocks.REPAIR_STATION.get());
                 out.accept(ModBlocks.PILOT_SEAT.get());
                 out.accept(ModBlocks.MECH_HATCH.get());
                 out.accept(ModBlocks.LOADOUT_CONSOLE.get());

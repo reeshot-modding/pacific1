@@ -14,6 +14,8 @@ from PIL import Image
 from gen_core import ASSETS, build, hexc
 from gen_models import bastion_warden, ironroot_goliath, skylance, emberclad, gravemaw, cragback, skyreaver
 from gen_anims import mech_anims, gravemaw_anims, cragback_anims, skyreaver_anims
+from gen_models2 import tidewrath, magmaroth, broodmother, parasite
+from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, parasite_anims
 
 DESC = {"visible_bounds_width": 90, "visible_bounds_height": 95, "visible_bounds_offset": [0, 40, 0]}
 
@@ -123,8 +125,52 @@ def other_items():
     save(k, f"{ASSETS}/textures/item/hangar_kit.png")
 
 
+def drop_items():
+    d = f"{ASSETS}/textures/item"
+    yy, xx = np.mgrid[0:16, 0:16]
+    c = np.zeros((16, 16, 4), np.float32)                 # kaiju crystal: faceted shard
+    shape = (abs(xx - 7.5) * 1.6 + abs(yy - 8) * 0.55) < 7
+    c[shape] = (61, 255, 224, 255)
+    c[shape & (xx < 8)] = (150, 255, 240, 255)
+    c[shape & (yy > 11)] = (30, 170, 150, 255)
+    save(c, f"{d}/kaiju_crystal.png")
+    h = np.zeros((16, 16, 4), np.float32)                 # kaiju hide: scaled leathery patch
+    m = ((xx - 7.5) ** 2 / 50 + (yy - 7.5) ** 2 / 36) < 1
+    h[m] = (47, 74, 70, 255)
+    h[m & ((xx + (yy // 3) * 2) % 4 == 0)] = (30, 48, 46, 255)
+    h[m & (yy % 3 == 0)] = (60, 92, 86, 255)
+    save(h, f"{d}/kaiju_hide.png")
+    hr = np.zeros((16, 16, 4), np.float32)                # kaiju heart: glowing organ
+    m = ((xx - 7.5) ** 2 + (yy - 8.5) ** 2 * 1.2) < 34
+    hr[m] = (122, 38, 60, 255)
+    core = ((xx - 7.5) ** 2 + (yy - 8.5) ** 2) < 9
+    hr[core] = (200, 255, 58, 255)
+    hr[2:5, 6:10] = (90, 30, 44, 255)
+    save(hr, f"{d}/kaiju_heart.png")
+    a = metal("#8f9aa6", 9)                               # titan alloy ingot
+    a[:4, :, 3] = 0; a[13:, :, 3] = 0; a[:, :1, 3] = 0; a[:, 15:, 3] = 0
+    a[5, 2:14, :3] = hexc("#d8e2ec"); a[11, 2:14, :3] = hexc("#5a636c")
+    save(a, f"{d}/titan_alloy.png")
+    r = np.zeros((16, 16, 4), np.float32)                 # reactor core
+    rr = np.hypot(xx - 7.5, yy - 7.5)
+    r[rr < 7] = (58, 63, 70, 255)
+    r[rr < 5] = (93, 255, 207, 255)
+    r[rr < 2.5] = (235, 255, 250, 255)
+    r[(rr > 5.5) & (rr < 6.5) & ((xx + yy) % 3 == 0)] = (226, 112, 42, 255)
+    save(r, f"{d}/reactor_core.png")
+    st = metal("#3a3f46", 10)                             # repair station front
+    st[3:13, 3:13, :3] = hexc("#1b1e22")
+    st[7:9, 4:12, :3] = hexc("#5dffcf"); st[4:12, 7:9, :3] = hexc("#5dffcf")
+    save(st, f"{ASSETS}/textures/block/repair_station_front.png")
+    top = metal("#e2702a", 11)
+    top[5:11, 5:11, :3] = hexc("#5dffcf")
+    save(top, f"{ASSETS}/textures/block/repair_station_top.png")
+
+
 MECHS = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath, "skylance": skylance, "emberclad": emberclad}
-KAIJU = {"gravemaw": (gravemaw, gravemaw_anims), "cragback": (cragback, cragback_anims), "skyreaver": (skyreaver, skyreaver_anims)}
+KAIJU = {"gravemaw": (gravemaw, gravemaw_anims), "cragback": (cragback, cragback_anims), "skyreaver": (skyreaver, skyreaver_anims),
+         "tidewrath": (tidewrath, tidewrath_anims), "magmaroth": (magmaroth, magmaroth_anims), "broodmother": (broodmother, broodmother_anims),
+         "parasite": (parasite, parasite_anims)}
 
 if __name__ == "__main__":
     for name, fn in MECHS.items():
@@ -134,8 +180,9 @@ if __name__ == "__main__":
         core_item(name, pal)
     for name, (fn, anims) in KAIJU.items():
         bones, pal = fn()
-        build(name, bones, pal, DESC)
+        build(name, bones, pal, DESC, tex_w=32 if name == "parasite" else 256)
         anims({b["name"] for b in bones})
     block_textures()
     other_items()
+    drop_items()
     print("assets generated")

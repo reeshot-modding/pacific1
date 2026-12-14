@@ -1,2 +1,11 @@
-{ "replace": false, "values": [ "ironcolossi:pilot_seat", "ironcolossi:mech_hatch", "ironcolossi:loadout_console",
-  "ironcolossi:paint_console", "ironcolossi:status_console" ] }
+{
+ "replace": false,
+ "values": [
+  "ironcolossi:pilot_seat",
+  "ironcolossi:mech_hatch",
+  "ironcolossi:loadout_console",
+  "ironcolossi:paint_console",
+  "ironcolossi:status_console",
+  "ironcolossi:repair_station"
+ ]
+}

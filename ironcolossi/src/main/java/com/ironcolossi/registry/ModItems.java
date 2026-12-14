@@ -36,6 +36,18 @@ public class ModItems {
             () -> new ForgeSpawnEggItem(ModEntities.CRAGBACK, 0x5a5046, 0x3dffe0, new Item.Properties()));
     public static final RegistryObject<Item> SKYREAVER_SPAWN_EGG = ITEMS.register("skyreaver_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.SKYREAVER, 0x23233a, 0x5fd6ff, new Item.Properties()));
+    public static final RegistryObject<Item> TIDEWRATH_SPAWN_EGG = ITEMS.register("tidewrath_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.TIDEWRATH, 0x1b2f3a, 0x43f5ff, new Item.Properties()));
+    public static final RegistryObject<Item> MAGMAROTH_SPAWN_EGG = ITEMS.register("magmaroth_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.MAGMAROTH, 0x2a2420, 0xff6a1a, new Item.Properties()));
+    public static final RegistryObject<Item> BROODMOTHER_SPAWN_EGG = ITEMS.register("broodmother_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.BROODMOTHER, 0x2c1f2a, 0xff5ad1, new Item.Properties()));
+    public static final RegistryObject<Item> KAIJU_CRYSTAL = ITEMS.register("kaiju_crystal", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final RegistryObject<Item> KAIJU_HIDE = ITEMS.register("kaiju_hide", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> KAIJU_HEART = ITEMS.register("kaiju_heart", () -> new Item(new Item.Properties().rarity(Rarity.RARE).fireResistant()));
+    public static final RegistryObject<Item> TITAN_ALLOY = ITEMS.register("titan_alloy", () -> new Item(new Item.Properties().fireResistant()));
+    public static final RegistryObject<Item> REACTOR_CORE = ITEMS.register("reactor_core", () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
+
     public static final RegistryObject<Item> HANGAR_KIT = ITEMS.register("hangar_kit",
             () -> new HangarKitItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 }

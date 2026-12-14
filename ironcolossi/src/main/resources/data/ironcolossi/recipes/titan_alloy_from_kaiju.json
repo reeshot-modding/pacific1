@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "IHI",
+  "HCH",
+  "IHI"
+ ],
+ "key": {
+  "I": {
+   "item": "minecraft:iron_block"
+  },
+  "H": {
+   "item": "ironcolossi:kaiju_hide"
+  },
+  "C": {
+   "item": "ironcolossi:kaiju_crystal"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:titan_alloy",
+  "count": 2
+ }
+}

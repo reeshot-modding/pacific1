@@ -55,5 +55,22 @@
  "hud.ironcolossi.integrity": "HULL %s / %s  (%s%%)",
  "hud.ironcolossi.controls": "[%s] lock  [%s] camera  [%s] interior  [Ctrl] boost  [Space] jets",
  "hud.ironcolossi.board": "[%s] pilot the %s   [%s] go inside",
- "hud.ironcolossi.inside": "Pilot Seat or [%s] to pilot   Hatch or [%s] to leave"
+ "hud.ironcolossi.inside": "Pilot Seat or [%s] to pilot   Hatch or [%s] to leave",
+ "entity.ironcolossi.tidewrath": "Tidewrath",
+ "entity.ironcolossi.magmaroth": "Magmaroth",
+ "entity.ironcolossi.broodmother": "Broodmother",
+ "entity.ironcolossi.parasite": "Parasite",
+ "item.ironcolossi.tidewrath_spawn_egg": "Tidewrath Spawn Egg",
+ "item.ironcolossi.magmaroth_spawn_egg": "Magmaroth Spawn Egg",
+ "item.ironcolossi.broodmother_spawn_egg": "Broodmother Spawn Egg",
+ "item.ironcolossi.kaiju_crystal": "Kaiju Crystal",
+ "item.ironcolossi.kaiju_hide": "Kaiju Hide",
+ "item.ironcolossi.kaiju_heart": "Kaiju Heart",
+ "item.ironcolossi.titan_alloy": "Titan Alloy",
+ "item.ironcolossi.reactor_core": "Reactor Core",
+ "block.ironcolossi.repair_station": "Mech Repair Station",
+ "message.ironcolossi.enraged": "%s is ENRAGED!",
+ "message.ironcolossi.weak_point": "WEAK POINT HIT",
+ "message.ironcolossi.breach_warning": "SEISMIC ALERT: something huge is stirring near %s...",
+ "message.ironcolossi.breach": "KAIJU BREACH: %s has surfaced at %s, %s!"
 }

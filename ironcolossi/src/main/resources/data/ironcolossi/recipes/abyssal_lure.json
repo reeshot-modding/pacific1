@@ -1,0 +1,24 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "category": "misc",
+ "pattern": [
+  "SBS",
+  "BEB",
+  "SBS"
+ ],
+ "key": {
+  "S": {
+   "item": "minecraft:prismarine_shard"
+  },
+  "B": {
+   "item": "minecraft:bone_block"
+  },
+  "E": {
+   "item": "minecraft:ender_eye"
+  }
+ },
+ "result": {
+  "item": "ironcolossi:abyssal_lure",
+  "count": 1
+ }
+}

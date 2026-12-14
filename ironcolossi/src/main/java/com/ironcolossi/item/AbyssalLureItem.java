@@ -26,7 +26,7 @@ public class AbyssalLureItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (level instanceof ServerLevel sl) {
-            List<EntityType<? extends KaijuEntity>> types = List.of(ModEntities.GRAVEMAW.get(), ModEntities.CRAGBACK.get(), ModEntities.SKYREAVER.get());
+            List<EntityType<? extends KaijuEntity>> types = com.ironcolossi.event.KaijuBreaches.types();
             KaijuEntity k = types.get(sl.random.nextInt(types.size())).create(sl);
             if (k == null) return InteractionResultHolder.fail(stack);
             k.arriveNear(sl, player);

@@ -54,6 +54,8 @@ public class CragbackEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "cragback"; }
+    @Override public Vec3 headPoint() { return local(0, 34, -50); }
+    @Override protected Vector3f ichorColor() { return new Vector3f(0.24f, 1f, 0.88f); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.BLUE; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
     @Override protected double footX() { return 17; }

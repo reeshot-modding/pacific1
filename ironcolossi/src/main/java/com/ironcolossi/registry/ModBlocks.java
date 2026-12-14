@@ -1,7 +1,10 @@
 package com.ironcolossi.registry;
 
 import com.ironcolossi.IronColossi;
+import com.ironcolossi.block.RepairStationBlock;
+import com.ironcolossi.block.RepairStationBlockEntity;
 import com.ironcolossi.interior.ConsoleBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -17,6 +20,7 @@ import java.util.function.Supplier;
 
 public class ModBlocks {
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, IronColossi.MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, IronColossi.MODID);
 
     private static BlockBehaviour.Properties console() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3f, 6f).sound(SoundType.METAL).lightLevel(s -> 7);
@@ -34,6 +38,12 @@ public class ModBlocks {
     public static final RegistryObject<Block> LOADOUT_CONSOLE = register("loadout_console", () -> new ConsoleBlock(ConsoleBlock.Kind.LOADOUT, console()));
     public static final RegistryObject<Block> PAINT_CONSOLE = register("paint_console", () -> new ConsoleBlock(ConsoleBlock.Kind.PAINT, console()));
     public static final RegistryObject<Block> STATUS_CONSOLE = register("status_console", () -> new ConsoleBlock(ConsoleBlock.Kind.STATUS, console()));
+
+    public static final RegistryObject<Block> REPAIR_STATION = register("repair_station",
+            () -> new RepairStationBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4f, 8f).sound(SoundType.METAL).lightLevel(s -> 10)));
+    @SuppressWarnings("ConstantConditions")
+    public static final RegistryObject<BlockEntityType<RepairStationBlockEntity>> REPAIR_STATION_BE = BLOCK_ENTITIES.register("repair_station",
+            () -> BlockEntityType.Builder.of(RepairStationBlockEntity::new, REPAIR_STATION.get()).build(null));
 
     private static RegistryObject<Block> register(String name, Supplier<Block> block) {
         RegistryObject<Block> b = BLOCKS.register(name, block);
