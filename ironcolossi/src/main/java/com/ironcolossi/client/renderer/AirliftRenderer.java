@@ -50,11 +50,12 @@ public class AirliftRenderer extends GeoEntityRenderer<AirliftEntity> {
         double mx = Mth.lerp(partialTick, mech.xo, mech.getX()), my = Mth.lerp(partialTick, mech.yo, mech.getY()), mz = Mth.lerp(partialTick, mech.zo, mech.getZ());
         float yaw = Mth.rotLerp(partialTick, e.yRotO, e.getYRot());
         float mechYaw = Mth.rotLerp(partialTick, mech.yBodyRotO, mech.yBodyRot);
-        double top = mech.getBbHeight() - 3;
+        double spread = mech.getSpec().width() * AirliftEntity.SHOULDER_SPREAD;
         VertexConsumer vc = buffers.getBuffer(RenderType.entitySolid(CABLE_TEX));
         for (int i = 0; i < AirliftEntity.HUBS.length; i++) {
             Vec3 a = offset(yaw, AirliftEntity.HUBS[i][0], AirliftEntity.HOIST_Y, AirliftEntity.HUBS[i][1]);
-            Vec3 b = new Vec3(mx - ex, my - ey, mz - ez).add(offset(mechYaw, AirliftEntity.ATTACH[i][0], top, AirliftEntity.ATTACH[i][1]));
+            Vec3 b = new Vec3(mx - ex, my - ey, mz - ez).add(offset(mechYaw, AirliftEntity.ATTACH[i][0] * spread,
+                    AirliftEntity.SHOULDER_Y, AirliftEntity.ATTACH[i][1]));
             cable(poseStack, vc, a, a.add(b.subtract(a).scale(cable)), packedLight);
         }
     }

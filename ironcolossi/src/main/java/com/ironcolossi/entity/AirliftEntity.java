@@ -49,9 +49,12 @@ import java.util.UUID;
 public class AirliftEntity extends Entity implements GeoEntity {
     /** Blocks between the bottom of the lifters and the top of the mech while it hangs on the cables. */
     public static final double GAP = 22;
-    /** Lifter hubs (formation-local, blocks; same numbers as tools/gen_airlift.py) and where each cable meets the mech. */
+    /** Lifter hubs (formation-local, blocks; same numbers as tools/gen_airlift.py). */
     public static final double[][] HUBS = {{-19, -20}, {19, -20}, {-19, 18}, {19, 18}};
-    public static final double[][] ATTACH = {{-6, -4}, {6, -4}, {-6, 4}, {6, 4}};
+    /** Cables grip the mech's shoulders: side (x sign), fore/aft offset in blocks, per lifter. */
+    public static final double[][] ATTACH = {{-1, -3}, {1, -3}, {-1, 3}, {1, 3}};
+    /** Shoulder height (blocks above the feet) and spread (fraction of the mech's width) for the cable grips. */
+    public static final double SHOULDER_Y = 70, SHOULDER_SPREAD = 0.86;
     public static final double HOIST_Y = -5.5;
     public static final TicketType<ChunkPos> TICKET = TicketType.create("ironcolossi_airlift", Comparator.comparingLong(ChunkPos::toLong), 60);
 

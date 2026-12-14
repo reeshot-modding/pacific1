@@ -84,7 +84,8 @@ def humanoid(S):
     T.append(C([-1, yc0 + 1, cd / 2 + S["pack_d"]], [2, ch - 2, 1], AC))
     T.append(C([-2, yc1, -2], [4, S["neck"] + 1, 4], DK))
     T.append(C([2, yc1, -1], [1, S["neck"], 1], "pipe")); T.append(C([-3, yc1, -1], [1, S["neck"], 1], "pipe"))
-    T += S.get("torso_extra", [])
+    te = S.get("torso_extra", [])
+    T += te(yc1, cw, cd) if callable(te) else te          # callables get the chest top, so extras stay attached
     B.append(bone("torso", "hips", [0, yw, 0], T))
 
     # ---- head
@@ -93,7 +94,8 @@ def humanoid(S):
          C([-hw / 2 + 1, yh, -hd / 2 - 1], [hw - 2, 2, 1], DK),
          C([-hw / 2 + 1, yh + 1, hd / 2], [hw - 2, hh - 2, 1], P2),
          C([hw / 2, yh + 2, -1], [1, 3, 3], DK, east="lamp"), C([-hw / 2 - 1, yh + 2, -1], [1, 3, 3], DK, west="lamp")]
-    H += S.get("head_extra", [])
+    he = S.get("head_extra", [])
+    H += he(yh + hh, hw, hd) if callable(he) else he    # callables get the head top, so helmets stay attached
     B.append(bone("head", "torso", [0, yh, -1], H))
 
     # ---- left arm chain (mirrored later)
@@ -172,8 +174,8 @@ def bastion_warden():
              waist=(12, 8, 6), chest=(22, 14, 14), neck=1, head=(8, 8, 9), shoulder=(14, 59), pauldron=(10, 9, 14),
              upper_arm=(6, 6, 11), forearm=(10, 10, 13), hand=(8, 8, 6), core_size=(7, 8), core="reactor_bars",
              visor="visor", pack_d=4, pack_south="thruster", pod=(8, 5, 9),
-             head_extra=[C([-1, 72, -4], [2, 3, 8], "accent"), C([3, 69, 2], [1, 6, 1], "dark"), C([-4, 69, 2], [1, 6, 1], "dark"),
-                         C([-4, 71, -4], [8, 1, 6], "plate2")],
+             head_extra=lambda top, w, d: [C([-4, top, -4], [8, 1, 6], "plate2"), C([-1, top + 1, -4], [2, 3, 8], "accent"),
+                                           C([3, top - 2, 2], [1, 6, 1], "dark"), C([-4, top - 2, 2], [1, 6, 1], "dark")],
              pauldron_extra=[C([12, 64, 5], [6, 2, 2], "lamp")])
     B = humanoid(S)
     B.append(bone("right_cannon", "right_forearm", [-15, 36, 0], [
@@ -192,10 +194,10 @@ def ironroot_goliath():
              waist=(24, 16, 8), chest=(34, 22, 20), neck=1, head=(12, 7, 10), shoulder=(19, 58), pauldron=(14, 12, 20),
              upper_arm=(9, 10, 14), forearm=(14, 16, 17), hand=(12, 14, 8), core_size=(10, 10), core="grille",
              visor="visor_wide", pack_d=4, pack_south="thruster", pod=(8, 6, 14),
-             head_extra=[C([-7, 70, -9], [14, 2, 9], "plate2"), C([-1, 72, -5], [2, 3, 2], "accent"),
-                         C([-6, 64, -11], [12, 1, 1], "steel")],
-             torso_extra=[C([-17, 56, -12], [34, 2, 24], "moss"), C([-12, 66, 4], [3, 12, 3], "pipe", up="lamp"),
-                          C([9, 66, 4], [3, 12, 3], "pipe", up="lamp")],
+             head_extra=lambda top, w, d: [C([-7, top, -9], [14, 2, 9], "plate2"), C([-1, top + 2, -5], [2, 3, 2], "accent"),
+                                           C([-6, top - 1, -9], [12, 1, 1], "steel")],
+             torso_extra=lambda top, w, d: [C([-17, 56, -12], [34, 2, 24], "moss"), C([-12, top - 4, 4], [3, 14, 3], "pipe", up="lamp"),
+                                            C([9, top - 4, 4], [3, 14, 3], "pipe", up="lamp")],
              pauldron_extra=[C([16, 66, -10], [10, 1, 20], "moss")],
              forearm_extra=[C([16, 18, -9], [1, 12, 18], "hazard")])
     B = humanoid(S)
@@ -214,14 +216,15 @@ def skylance():
              waist=(8, 6, 8), chest=(20, 12, 12), neck=2, head=(6, 7, 7), shoulder=(11, 58), pauldron=(8, 7, 10),
              upper_arm=(4, 4, 12), forearm=(6, 6, 14), hand=(5, 5, 4), core_size=(7, 7), core="diamond",
              visor="visor_slit", pack_d=3, pack_south="thruster", pod=(5, 5, 5),
-             head_extra=[C([-1, 73, -5], [2, 6, 9], "accent"), C([2, 71, -1], [1, 8, 1], "dark"), C([-3, 71, -1], [1, 8, 1], "dark")],
+             head_extra=lambda top, w, d: [C([-1, top, -5], [2, 6, 9], "accent"), C([2, top - 2, -1], [1, 8, 1], "dark"),
+                                           C([-3, top - 2, -1], [1, 8, 1], "dark")],
              pauldron_extra=[C([11, 63, -2], [3, 4, 3], "accent"), C([12, 67, -1], [1, 3, 1], "accent")],
              shin_extra=[C([2, 20, -6], [5, 4, 2], "accent")])
     B = humanoid(S)
     wing = []
     for i, (x, h, z) in enumerate(((5, 22, 6), (8, 19, 7), (11, 15, 8), (14, 11, 9))):
         mat = "plate" if i % 2 == 0 else "accent"
-        wing.append(C([x, 44 + (22 - h), z], [2, h, 2], mat, south="thruster") if i == 0 else C([x, 44 + (22 - h), z], [2, h, 2], mat))
+        wing.append(C([x, 44 + (22 - h), z], [3, h, 2], mat, south="thruster") if i == 0 else C([x, 44 + (22 - h), z], [3, h, 2], mat))
     wing.append(C([5, 66, 6], [11, 1, 2], "glow"))
     B += mirrored([bone("left_wing", "torso", [6, 60, 6], wing)])
     pal = {"plate": "#e6e3dc", "plate2": "#c9c5bd", "dark": "#2b2d3a", "accent": "#8a5cff", "steel": "#a7a9bf",
@@ -236,8 +239,8 @@ def emberclad():
              visor="visor_eyes", pack_d=4, pack_south="grille", pod=(7, 4, 8),
              torso_extra=[C([-11, 62, 6], [4, 14, 4], "brick", up="glowtop"), C([7, 62, 6], [4, 14, 4], "brick", up="glowtop"),
                           C([-8, 46, -6], [16, 2, 12], "magma")],
-             head_extra=[C([-6, 70, -6], [1, 5, 4], "accent"), C([5, 70, -6], [1, 5, 4], "accent"),
-                         C([-6, 74, -5], [1, 2, 2], "accent"), C([5, 74, -5], [1, 2, 2], "accent")],
+             head_extra=lambda top, w, d: [C([-6, top - 2, -6], [1, 5, 4], "accent"), C([5, top - 2, -6], [1, 5, 4], "accent"),
+                                           C([-6, top + 2, -5], [1, 2, 2], "accent"), C([5, top + 2, -5], [1, 2, 2], "accent")],
              pauldron_extra=[C([14, 68, -6], [2, 4, 2], "accent"), C([18, 68, -2], [2, 5, 2], "accent"), C([14, 68, 3], [2, 3, 2], "accent")],
              shin_extra=[C([4, 9, 6], [7, 8, 2], "magma")])
     B = humanoid(S)
