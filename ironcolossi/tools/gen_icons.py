@@ -303,7 +303,8 @@ def generate():
                      ("airlift_beacon", airlift_beacon), ("abyssal_lure", abyssal_lure), ("hangar_kit", hangar_kit),
                      ("pilot_contract", pilot_contract)):
         fn().save(f"{d}/{name}.png")
-    station_textures()
+    import gen_station
+    gen_station.generate()       # v0.11: crisp pixel-art station + GUI sheet
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ public class ModBlocks {
             () -> BlockEntityType.Builder.of(RepairStationBlockEntity::new, REPAIR_STATION.get()).build(null));
 
     public static final RegistryObject<Block> MECH_STATION = register("mech_station",
-            () -> new com.ironcolossi.block.MechStationBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4f, 8f).sound(SoundType.METAL).lightLevel(s -> 9)));
+            () -> new com.ironcolossi.block.MechStationBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4f, 8f).sound(SoundType.METAL).noOcclusion().lightLevel(s -> 9)));
 
     private static RegistryObject<Block> register(String name, Supplier<Block> block) {
         RegistryObject<Block> b = BLOCKS.register(name, block);
