@@ -1,0 +1,20 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  {
+   "item": "minecraft:paper"
+  },
+  {
+   "item": "minecraft:gold_ingot"
+  },
+  {
+   "item": "ironcolossi:titan_alloy"
+  },
+  {
+   "item": "minecraft:iron_helmet"
+  }
+ ],
+ "result": {
+  "item": "ironcolossi:pilot_contract"
+ }
+}

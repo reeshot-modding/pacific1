@@ -216,6 +216,7 @@ public class HangarPiece extends StructurePiece {
                 mech.yBodyRot = yaw;
                 mech.yHeadRot = yaw;
                 mech.setLivery(r.nextInt(MechEntity.LIVERIES.length));
+                if (c == BAYS[0] && com.ironcolossi.Config.HANGAR_NPC_PILOTS.get()) mech.setNpc(true, null, at);   // one bay has a pilot on standby
                 level.addFreshEntity(mech);
             }
         }

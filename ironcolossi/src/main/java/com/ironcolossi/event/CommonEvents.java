@@ -35,6 +35,7 @@ public class CommonEvents {
         if (event.phase != TickEvent.Phase.END) return;
         com.ironcolossi.world.HangarJobs.tick();
         KaijuBreaches.tick(event.getServer());
+        KaijuEvents.tick(event.getServer());
         com.ironcolossi.world.Airlifts.tick(event.getServer());
         com.ironcolossi.world.Destruction.tick(event.getServer());
     }

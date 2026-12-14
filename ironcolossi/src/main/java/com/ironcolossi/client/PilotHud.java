@@ -298,7 +298,9 @@ public class PilotHud implements IGuiOverlay {
         }
         int tx = x0 + MechEntity.MAX_DODGES * 9 + 3;
         if (mech.getCounter() > 0 && (time / 3) % 2 == 0) { tiny(g, font, "COUNTER", tx, y - 1, AMBER); tx += 30; }
-        if (mech.getFortified() > 0) tiny(g, font, "FORTIFIED", tx, y - 1, AMBER);
+        if (mech.getFortified() > 0) { tiny(g, font, "FORTIFIED", tx, y - 1, AMBER); tx += 36; }
+        if (mech.getLost() != 0) tiny(g, font, mech.armsLeft() == 0 ? "NO ARMS" : mech.armLost(0) ? "L ARM LOST" : "R ARM LOST", tx, y - 1, RED);
+        if (mech.isNpc()) tiny(g, font, "NPC CO-PILOT", x0, y - 37, alpha(0x5DFFCF, 0.7f));
     }
 
     // ------------------------------------------------------------------ weapon strip (bottom centre)
@@ -371,8 +373,10 @@ public class PilotHud implements IGuiOverlay {
     private void context(GuiGraphics g, Font font, MechEntity mech, int w, int h, long time) {
         int y = h - 40;
         if (mech.getHeldId() >= 0) {
-            String t = "LMB  SLAM     MMB  THROW";
-            centered(g, font, t, w / 2f, y, 0.75f, AMBER);
+            int hits = mech.getClinchHits();
+            String t = hits < 4 ? "MASH LMB  PUNCH" : "LMB  PUNCH     RMB  SLAM     MMB  THROW";
+            centered(g, font, t, w / 2f, y, 0.75f, hits < 4 && (time / 4) % 2 == 0 ? WHITE : AMBER);
+            if (hits > 0) centered(g, font, hits + " HITS", w / 2f, h / 2f - 26, 0.9f, AMBER);
             int bw = 60, cx = w / 2, by = h / 2 + 14;                       // how long until it wriggles free
             float s = mech.getStrain() / 100f;
             g.fill(cx - bw / 2, by, cx + bw / 2, by + 2, 0x55000000);
@@ -383,7 +387,7 @@ public class PilotHud implements IGuiOverlay {
         if (mech.getPinned() > 0) return;
         if (mech.getGrabCooldown() <= 0 && time % 4 == 0) grabCached = mech.grabCandidate() != null;
         if (grabCached && mech.getGrabCooldown() <= 0 && !mech.isBusy())
-            centered(g, font, "MMB  GRAB", w / 2f, y, 0.75f, (time / 8) % 2 == 0 ? CYAN : WHITE);
+            centered(g, font, "MMB  GRAB  (it's reeling)", w / 2f, y, 0.75f, (time / 8) % 2 == 0 ? CYAN : WHITE);
     }
 
     private boolean grabCached;
@@ -417,11 +421,14 @@ public class PilotHud implements IGuiOverlay {
         String[] keys = {key(Minecraft.getInstance().options.keyLeft) + " " + key(Minecraft.getInstance().options.keyLeft),
                 key(Minecraft.getInstance().options.keyRight) + " " + key(Minecraft.getInstance().options.keyRight),
                 key(Minecraft.getInstance().options.keyDown) + " " + key(Minecraft.getInstance().options.keyDown), "RMB"};
-        String[] label = {"DODGE LEFT", "DODGE RIGHT", "DODGE BACK", "GUARD"};
-        int hint = Mth.clamp(p.hint(), 0, 3);
-        centered(g, font, keys[hint], cx, cy - 3, 0.75f, alpha(0xEFFFFB, fade));
-        centered(g, font, p.answered() > 0 ? "" : now ? "NOW" : label[hint], cx, cy + 16, 0.75f, alpha(col, fade));
-        if (hint < 3 && p.answered() == 0) centered(g, font, "or RMB to guard", cx, cy + 24, 0.6f, alpha(0x86A39E, 0.8f * fade));
+        String[] label = {"DODGE LEFT", "DODGE RIGHT", "DODGE BACK", "GUARD", "COUNTER GRAB"};
+        keys = new String[]{keys[0], keys[1], keys[2], keys[3], "MMB"};
+        int hint = Mth.clamp(p.hint(), 0, 4);
+        boolean show = p.showHint() || hint == 4;
+        centered(g, font, show ? keys[hint] : "!", cx, cy - 3, 0.75f, alpha(0xEFFFFB, fade));
+        centered(g, font, p.answered() > 0 ? "" : now ? "NOW" : show ? label[hint] : "", cx, cy + 16, 0.75f, alpha(col, fade));
+        if (hint < 3 && p.answered() == 0 && show) centered(g, font, "or RMB to guard", cx, cy + 24, 0.6f, alpha(0x86A39E, 0.8f * fade));
+        if (hint == 4 && p.answered() == 0) centered(g, font, "or it tears an arm off", cx, cy + 24, 0.6f, alpha(0xFF4A3A, 0.8f * fade));
     }
 
     private void bannerText(GuiGraphics g, Font font, int w, int h, float pt) {
@@ -447,7 +454,7 @@ public class PilotHud implements IGuiOverlay {
     private void controlsCard(GuiGraphics g, Font font, int w, int h, long age) {
         float a = age < 160 ? 1f : 1f - (age - 160) / 40f;
         String[] lines = {
-                "LMB combo   RMB guard (tap just before a hit to parry)   MMB grab / throw",
+                "LMB combo   RMB guard (tap just before a hit to parry)   MMB counter a kaiju's grab, or grab one that's reeling",
                 "Double-tap A / D / S dodge   CTRL boost   SPACE jump jets   " + key(ModKeys.BOARD) + " lock on   " + key(ModKeys.LOCK) + " next target",
                 key(ModKeys.WEAPONS[0]) + "-" + key(ModKeys.WEAPONS[4]) + " weapons   " + key(ModKeys.INTERIOR) + " cockpit menu   "
                         + key(ModKeys.CAMERA) + " camera   " + key(ModKeys.FREE_LOOK) + " free look"};

@@ -48,6 +48,7 @@ public class ClientForgeEvents {
             while (ModKeys.WEAPONS[i].consumeClick()) { if (mech != null) fire(mech, i); }
         }
         FightFx.tick(mc, mech);
+        BattleMusic.tick(mc);
         if (mech != null) MechInput.tick(mc, mech);
     }
 

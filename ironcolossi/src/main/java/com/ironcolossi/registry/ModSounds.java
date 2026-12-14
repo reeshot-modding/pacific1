@@ -49,6 +49,10 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> KAIJU_DEATH = reg("kaiju_death");
     public static final RegistryObject<SoundEvent> KAIJU_SLAM = reg("kaiju_slam");
 
+    // battle music (streamed; plays while a kaiju is near)
+    public static final RegistryObject<SoundEvent> MUSIC_BATTLE = reg("music_battle");
+    public static final RegistryObject<SoundEvent> MUSIC_ENRAGED = reg("music_enraged");
+
     // cockpit cues (played only for the pilot)
     public static final RegistryObject<SoundEvent> UI_WARNING = reg("ui_warning");
     public static final RegistryObject<SoundEvent> UI_PERFECT = reg("ui_perfect");

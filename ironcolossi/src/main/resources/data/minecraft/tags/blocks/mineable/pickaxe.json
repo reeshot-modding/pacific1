@@ -1,6 +1,7 @@
 {
  "replace": false,
  "values": [
-  "ironcolossi:repair_station"
+  "ironcolossi:repair_station",
+  "ironcolossi:mech_station"
  ]
 }

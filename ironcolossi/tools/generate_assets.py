@@ -261,6 +261,7 @@ if __name__ == "__main__":
         bones, pal = gen_mech_real.build_mech(name)
         mech_anims(name, {b["name"] for b in bones})
         core_item(name, dict(pal, plate=pal["paint"]))
+    import gen_mech_parts; gen_mech_parts.build()       # v0.10 modular custom mech (all parts in one model)
     for name, (fn, anims) in KAIJU.items():
         sculpt, pal = fn()
         corpse = name in CARCASS_MASS
@@ -279,6 +280,8 @@ if __name__ == "__main__":
     build("airlift", lift_bones, lift_pal, {"visible_bounds_width": 80, "visible_bounds_height": 24, "visible_bounds_offset": [0, 0, 0]})
     gen_airlift.airlift_anims({b["name"] for b in lift_bones})
     gen_sounds.generate()
+    import gen_music; gen_music.generate()              # v0.10 battle music (adds to sounds.json)
+    import gen_icons; gen_icons.generate()              # v0.10 item sprites
     gen_cockpit.build_cockpit()         # the head cockpit drawn around the pilot in first person
     gen_cockpit.hud_textures()
     gen_cockpit.projectile_textures()

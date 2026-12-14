@@ -66,6 +66,11 @@ public class ModItems {
     public static final RegistryObject<Item> TITAN_ALLOY = ITEMS.register("titan_alloy", () -> new Item(new Item.Properties().fireResistant()));
     public static final RegistryObject<Item> REACTOR_CORE = ITEMS.register("reactor_core", () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
+    public static final RegistryObject<Item> CUSTOM_CORE = ITEMS.register("custom_core",
+            () -> new com.ironcolossi.item.CustomCoreItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+    public static final RegistryObject<Item> PILOT_CONTRACT = ITEMS.register("pilot_contract",
+            () -> new com.ironcolossi.item.PilotContractItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
+
     public static final RegistryObject<Item> HANGAR_KIT = ITEMS.register("hangar_kit",
             () -> new HangarKitItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 }

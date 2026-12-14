@@ -425,5 +425,23 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "music_battle": {
+    "subtitle": "subtitles.ironcolossi.music_battle",
+    "sounds": [
+      {
+        "name": "ironcolossi:music_battle",
+        "stream": true
+      }
+    ]
+  },
+  "music_enraged": {
+    "subtitle": "subtitles.ironcolossi.music_battle",
+    "sounds": [
+      {
+        "name": "ironcolossi:music_enraged",
+        "stream": true
+      }
+    ]
   }
 }

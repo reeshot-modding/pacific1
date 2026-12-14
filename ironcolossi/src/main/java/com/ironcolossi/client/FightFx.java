@@ -17,8 +17,8 @@ public final class FightFx {
     public static final int CYAN = 0x5DFFCF, AMBER = 0xFFB347, RED = 0xFF4A3A, WHITE = 0xEFFFFB, GREY = 0x86A39E;
 
     /** An incoming attack: impact at gameTime {@code impact}; {@code total} ticks of warning; suggested answer. */
-    public record Prompt(int kaijuId, long start, long impact, int total, int hint, long answered) {
-        Prompt answer(long now) { return new Prompt(kaijuId, start, impact, total, hint, now); }
+    public record Prompt(int kaijuId, long start, long impact, int total, int hint, long answered, int window, boolean showHint) {
+        Prompt answer(long now) { return new Prompt(kaijuId, start, impact, total, hint, now, window, showHint); }
     }
 
     private static Prompt prompt;
@@ -58,7 +58,7 @@ public final class FightFx {
         switch (p.kind) {
             case FightPacket.TELEGRAPH -> {
                 if (prompt == null || prompt.answered() > 0 || t + p.b < prompt.impact()) {
-                    prompt = new Prompt(p.a, t, t + p.b, Math.max(1, p.b), p.c, 0);
+                    prompt = new Prompt(p.a, t, t + p.b, Math.max(1, p.b), p.c, 0, Math.max(2, (int) p.x), p.y > 0.5f);
                     play(ModSounds.UI_WARNING.get(), 0.7f, 1.0f);
                 }
             }
@@ -115,11 +115,27 @@ public final class FightFx {
                 play(ModSounds.MECH_ALARM.get(), 0.7f, p.a >= 3 ? 1.15f : 1f);
             }
             case FightPacket.HOLD_BROKEN -> banner("IT BROKE FREE", RED);
+            case FightPacket.ARM_LOST -> {
+                banner(p.a == 0 ? "LEFT ARM LOST" : "RIGHT ARM LOST", RED);
+                prompt = null;
+                hitTime = t; hitStrength = 1.4f;
+                play(ModSounds.MECH_ALARM.get(), 1f, 0.9f);
+                if (mech != null) ClientShake.addFrom(null, mech.position(), 1.4f, 80);
+            }
+            case FightPacket.CLINCH -> {
+                banner("COUNTER GRAB", CYAN);
+                prompt = null;
+                perfectTime = t;
+                play(ModSounds.UI_PERFECT.get(), 1f, 0.8f);
+            }
             default -> {}
         }
     }
 
     /** The pilot dodged or raised the guard: mark the current prompt as answered so it can fade out. */
+    /** Middle click while a kaiju grab is incoming counts as answering it. */
+    public static boolean seizeIncoming() { return prompt != null && prompt.hint() == 4 && prompt.answered() == 0; }
+
     public static void answered() {
         if (prompt != null && prompt.answered() == 0) prompt = prompt.answer(now());
     }
@@ -154,7 +170,7 @@ public final class FightFx {
     /** Window (ticks before impact) in which a dodge or guard counts as perfect. */
     public static boolean inWindow(Prompt p, long t) {
         long left = p.impact() - t;
-        return left <= MechEntity.PERFECT_WINDOW && left >= -2;
+        return left <= p.window() && left >= -2;
     }
 
     /** FOV multiplier: a punch-in on landed blows, a widening whoosh on perfect dodges. */

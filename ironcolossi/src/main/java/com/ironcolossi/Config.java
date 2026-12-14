@@ -17,6 +17,27 @@ public class Config {
     public static final ForgeConfigSpec.IntValue BREACH_GRACE_DAYS;
     public static final ForgeConfigSpec.BooleanValue QUICK_TIME_EVENTS;
     public static final ForgeConfigSpec.BooleanValue KAIJU_GRAPPLES;
+    public static final ForgeConfigSpec.EnumValue<QteDifficulty> QTE_DIFFICULTY;
+    public static final ForgeConfigSpec.BooleanValue KAIJU_SEIZE;
+    public static final ForgeConfigSpec.BooleanValue RANDOM_EVENTS;
+    public static final ForgeConfigSpec.DoubleValue DOUBLE_EVENT_CHANCE;
+    public static final ForgeConfigSpec.DoubleValue EVENT_MODIFIER_CHANCE;
+    public static final ForgeConfigSpec.BooleanValue NPC_REINFORCEMENTS;
+    public static final ForgeConfigSpec.IntValue NPC_SKILL;
+    public static final ForgeConfigSpec.BooleanValue HANGAR_NPC_PILOTS;
+
+    /** How forgiving the quick-time events are: timing windows, mashing, and whether the prompt suggests an answer. */
+    public enum QteDifficulty { EASY, NORMAL, HARD, EXTREME }
+
+    /** Pick the value for the current QTE difficulty. */
+    public static int qte(int easy, int normal, int hard, int extreme) {
+        return switch (QTE_DIFFICULTY.get()) { case EASY -> easy; case NORMAL -> normal; case HARD -> hard; case EXTREME -> extreme; };
+    }
+
+    /** Multiplier on the presses needed to mash free of a grapple. */
+    public static float qteMash() {
+        return switch (QTE_DIFFICULTY.get()) { case EASY -> 0.7f; case NORMAL -> 1f; case HARD -> 1.35f; case EXTREME -> 1.7f; };
+    }
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -33,6 +54,18 @@ public class Config {
         b.push("combat");
         QUICK_TIME_EVENTS = b.comment("Show a dodge / block prompt when a kaiju winds up an attack on your mech.").define("quickTimeEvents", true);
         KAIJU_GRAPPLES = b.comment("Some kaiju attacks can pin a mech; the pilot mashes attack to break free.").define("kaijuGrapples", true);
+        QTE_DIFFICULTY = b.comment("Quick-time event difficulty. EASY: wide timing windows, fewer presses to break free.",
+                "NORMAL: the default. HARD: tight windows, more mashing. EXTREME: very tight windows and the prompt no longer suggests the answer.")
+                .defineEnum("qteDifficulty", QteDifficulty.NORMAL);
+        KAIJU_SEIZE = b.comment("Kaiju lunge to grab mechs. Counter with middle click in time to clinch them; fail and lose an arm.").define("kaijuSeize", true);
+        b.pop();
+        b.push("events");
+        RANDOM_EVENTS = b.comment("When a kaiju arrives it can come with a random event (storm, swarm, enraged, titan-class, reinforcements...).").define("randomEvents", true);
+        DOUBLE_EVENT_CHANCE = b.comment("Chance that a second kaiju of another kind surfaces alongside the first (a double event).").defineInRange("doubleEventChance", 0.2, 0.0, 1.0);
+        EVENT_MODIFIER_CHANCE = b.comment("Chance that an arrival rolls a random event modifier.").defineInRange("eventModifierChance", 0.6, 0.0, 1.0);
+        NPC_REINFORCEMENTS = b.comment("Allow the 'Reinforcements' event: NPC-piloted mechs are airlifted in to help.").define("npcReinforcements", true);
+        NPC_SKILL = b.comment("How good NPC pilots are (1-10): reaction chance and accuracy.").defineInRange("npcSkill", 6, 1, 10);
+        HANGAR_NPC_PILOTS = b.comment("Mechs in generated hangars come with an NPC pilot on standby who defends the area.").define("hangarNpcPilots", true);
         b.pop();
         b.push("destruction");
         DEBRIS = b.comment("Destroyed blocks fly off as tumbling debris (some settle as rubble).").define("debris", true);

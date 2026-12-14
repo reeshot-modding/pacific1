@@ -75,6 +75,7 @@ public final class MechInput {
     }
 
     private static void grab(MechEntity mech) {
+        if (FightFx.seizeIncoming()) FightFx.answered();
         ModNetwork.CHANNEL.sendToServer(PilotPacket.grab());
     }
 

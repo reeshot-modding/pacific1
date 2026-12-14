@@ -183,6 +183,33 @@ def grapple(name, R):
     return {"animation_length": T, "loop": True, "bones": B}
 
 
+def seize(name, R):
+    """Lunge to grab a mech: rear back, then throw the arms (or jaws / pincers / coils) forward at 0.9 s, hold, recover."""
+    B, T = {}, 2.0
+    ts = [0, 0.55, 0.9, 1.25, T]
+    def P(*vals): return list(zip(ts, [Z, *vals, Z]))
+    put(B, R["core"], "rotation", P([-10, 0, 0], [16, 0, 0], [12, 0, 0]))
+    put(B, R["core"], "position", P([0, 0, 4], [0, -2, -8], [0, -2, -6]))
+    for b in R["spine"]: put(B, b, "rotation", P([-12, 0, 0], [14, 0, 0], [10, 0, 0]))
+    put(B, R["head"], "rotation", P([-20, 0, 0], [14, 0, 0], [10, 0, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", P([30, 0, 0], [40, 0, 0], [12, 0, 0]))
+    for m in R.get("mandibles", []):
+        s_ = 1 if "left" in m else -1
+        put(B, m, "rotation", P([0, 30 * s_, 0], [0, -10 * s_, 0], [0, -12 * s_, 0]))
+    for up, lo, sd in R["arms"]:
+        if R.get("wings"):
+            put(B, up, "rotation", P([0, 0, 50 * sd], [-30, 0, -20 * sd], [-25, 0, -15 * sd]))
+            put(B, lo, "rotation", P([0, 0, 20 * sd], [0, 0, -30 * sd], [0, 0, -25 * sd]))
+        else:
+            put(B, up, "rotation", P([30, 0, -35 * sd], [-95, 0, 10 * sd], [-85, 0, 14 * sd]))
+            put(B, lo, "rotation", P([-60, 0, 0], [-10, 0, 0], [-35, 0, 0]))
+    for up, lo, sd in R["legs"][:2]:
+        put(B, up, "rotation", P([8, 0, 0], [-22, 0, 0], [-18, 0, 0]))
+        put(B, lo, "rotation", P([10, 0, 0], [24, 0, 0], [20, 0, 0]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", P([0, 8 + 3 * i, 0], [0, -12 - 4 * i, 0], [0, -6, 0]))
+    return {"animation_length": T, "bones": B}
+
+
 def to_json(a, have):
     out = {"animation_length": a["animation_length"], "bones": {}}
     if a.get("loop"): out["loop"] = True
@@ -220,6 +247,7 @@ def add_reactions(name):
     A[f"animation.{name}.knockdown"] = kd
     A[f"animation.{name}.held"] = to_json(held(R), have)
     A[f"animation.{name}.grapple"] = to_json(grapple(name, R), have)
+    A[f"animation.{name}.seize"] = to_json(seize(name, R), have)
     json.dump(an, open(path, "w"))
 
 

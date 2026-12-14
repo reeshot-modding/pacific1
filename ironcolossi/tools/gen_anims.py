@@ -230,6 +230,13 @@ def mech_anims(name, have):
         "left_leg": {"rotation": [(0, Z), (0.55, [-30, 0, -5]), (1.0, Z)]}, "right_leg": {"rotation": [(0, Z), (0.55, [-22, 0, 5]), (1.0, Z)]},
         "left_shin": {"rotation": [(0, Z), (0.55, [45, 0, 0]), (1.0, Z)]}, "right_shin": {"rotation": [(0, Z), (0.55, [38, 0, 0]), (1.0, Z)]}},
         hand("left", [(0, 0.95), (0.55, 1.0), (0.6, 0.1), (1.0, 0.35)]), hand("right", [(0, 0.95), (0.55, 1.0), (0.6, 0.1), (1.0, 0.35)])), have)
+    for side, sg in (("left", 1), ("right", -1)):                # clinch: one fist hammers while the other holds on
+        hp = holdp[f"{side}_arm"]
+        A[f"clinch_punch_{side[0]}"] = anim(0.35, False, merge({
+            f"{side}_arm": {"rotation": [(0, hp), (0.1, [12, 0, -22 * sg]), (0.2, [-92, -10 * sg, 2 * sg]), (0.35, hp)]},
+            f"{side}_forearm": {"rotation": [(0, [-12, 0, 0]), (0.1, [-95, 0, 0]), (0.2, [-4, 0, 0]), (0.35, [-12, 0, 0])]},
+            "torso": {"rotation": [(0, [-8, 0, 0]), (0.1, [-6, -14 * sg, 0]), (0.2, [4, 16 * sg, 0]), (0.35, [-8, 0, 0])]}},
+            hand(side, [(0, 0.95), (0.08, 1.0), (0.35, 1.0)])), have)
     A["hit_react"] = anim(0.6, False, merge({
         "torso": {"rotation": [(0, Z), (0.08, [-14, 10, 5]), (0.25, [-6, 4, 2]), (0.6, Z)]},
         "head": {"rotation": [(0, Z), (0.08, [-18, 14, 0]), (0.3, [-6, 4, 0]), (0.6, Z)]},

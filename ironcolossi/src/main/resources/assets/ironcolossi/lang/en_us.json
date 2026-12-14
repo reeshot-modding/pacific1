@@ -135,5 +135,18 @@
   "subtitles.ironcolossi.ui_warning": "Incoming attack",
   "subtitles.ironcolossi.ui_perfect": "Perfect timing",
   "subtitles.ironcolossi.ui_lock": "Target lock",
-  "subtitles.ironcolossi.ui_mash": "Struggle"
+  "subtitles.ironcolossi.ui_mash": "Struggle",
+  "block.ironcolossi.mech_station": "Mech Assembly Station",
+  "item.ironcolossi.custom_core": "Custom Mech Core",
+  "item.ironcolossi.pilot_contract": "Pilot Contract",
+  "item.ironcolossi.pilot_contract.tip1": "Use on one of your empty mechs to hire an NPC pilot",
+  "item.ironcolossi.pilot_contract.tip2": "They follow you and fight kaiju. Sneak + empty hand on the mech to dismiss them",
+  "entity.ironcolossi.custom_mech": "Custom Mech",
+  "screen.ironcolossi.station": "Mech Assembly Station",
+  "screen.ironcolossi.station.build": "Assemble",
+  "message.ironcolossi.station_missing": "Not enough materials: need %s %s",
+  "message.ironcolossi.station_built": "Mech assembled: use the Custom Mech Core on the ground to deploy it",
+  "message.ironcolossi.npc_hired": "%s now flies your %s",
+  "message.ironcolossi.npc_dismissed": "%s has left the cockpit",
+  "subtitles.ironcolossi.music_battle": "Battle music"
 }

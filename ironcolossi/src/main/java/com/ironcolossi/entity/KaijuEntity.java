@@ -94,6 +94,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         this.moveControl = new MoveControl(this) { @Override public void tick() {} };
         this.bossEvent = (ServerBossEvent) new ServerBossEvent(getDisplayName(), barColor(), BossEvent.BossBarOverlay.NOTCHED_10).setDarkenScreen(true);
         cooldowns.put("roar", 200);
+        cooldowns.put("seize", 220);
     }
 
     // ------------------------------------------------------------------ to implement
@@ -275,6 +276,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     /** Suggested answer shown to the pilot: 0 dodge left, 1 dodge right, 2 dodge back, 3 guard. */
     protected int dodgeHint(String name) {
         return switch (name) {
+            case "seize" -> 4;
             case "roar", "gale", "pulse", "wave" -> 3;
             case "bite", "smash", "slam", "geyser", "coil", "pincer", "leap", "eruption" -> 2;
             default -> random.nextInt(2);
@@ -327,7 +329,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (currentAttack != null) {
             int t = ++attackTick;
             String name = currentAttack;
-            attackTick(name, t, target);
+            if (name.equals("seize")) seizeTick(t, target);
+            else attackTick(name, t, target);
             if (currentAttack == null) return;              // interrupted from inside the attack
             if (t == impactTick(name) && isGrappleAttack(name) && target instanceof MechEntity m && edgeDistance(m) < 20
                     && Math.abs(angleTo(m.getX(), m.getZ())) < 50 && startGrapple(m)) return;
@@ -338,6 +341,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (tickSpecial(target)) return;
         if (target == null) { wander(); return; }
         double edge = edgeDistance(target);
+        if (trySeize(target, edge)) return;
         String choice = chooseAttack(target, edge);
         if (choice != null && canStartAttack(target, choice)) startAttack(choice);
         else approach(target, edge);
@@ -357,8 +361,41 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     }
 
     private Attack attack(String name) {
-        for (Attack a : attacks()) if (a.name().equals(name)) return a;
+        for (Attack a : allAttacks()) if (a.name().equals(name)) return a;
         return null;
+    }
+
+    /** v0.10: every kaiju also has "seize": it lunges to grab a mech. Counter it (middle click) or lose an arm. */
+    public static final Attack SEIZE = new Attack("seize", 40, 300);
+    public static final int SEIZE_IMPACT = 18;
+
+    protected List<Attack> allAttacks() {
+        List<Attack> list = new java.util.ArrayList<>(attacks());
+        list.add(SEIZE);
+        return list;
+    }
+
+    private boolean trySeize(LivingEntity target, double edge) {
+        if (!com.ironcolossi.Config.KAIJU_SEIZE.get() || !(target instanceof MechEntity m) || !m.isAlive() || m.getPinned() > 0 || m.getHeldId() >= 0 || m.isCarried()) return false;
+        if (edge > 26 || cooldowns.getOrDefault("seize", 0) > 0 || random.nextInt(isEnraged() ? 30 : 50) != 0) return false;
+        if (!canStartAttack(target, "seize")) return false;
+        startAttack("seize");
+        return true;
+    }
+
+    private void seizeTick(int t, LivingEntity target) {
+        if (target == null) return;
+        double edge = edgeDistance(target);
+        turnToward(target.getX(), target.getZ(), t < SEIZE_IMPACT ? 8f : 2f);
+        if (t > 8 && t < SEIZE_IMPACT && edge > 4) walk(1.8f);          // the lunge
+        if (t != SEIZE_IMPACT) return;
+        if (!(target instanceof MechEntity m) || edge > 22 || m.getPinned() > 0) return;
+        if (m.counterGrabbed()) { m.startClinch(this); return; }        // countered: the mech has it in a clinch
+        if (m.getDodgeTime() > 0) return;                               // dodged clean
+        if (m.armsLeft() > 0) m.tearOffArm(this);
+        else m.hurt(damageSources().mobAttack(this), dmg(90));
+        roarSound();
+        if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, m.position(), 1.4f, 150);
     }
 
     protected void startAttack(String name) {
@@ -371,7 +408,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (!name.equals("roar")) playAt(ModSounds.KAIJU_SNARL.get(), 7f, roarPitch() * (0.9f + random.nextFloat() * 0.2f));
         onAttackStart(name);
         if (getTarget() instanceof MechEntity m && m.isVehicle() && distanceTo(m) < 180) {   // warn the pilot
-            int it = impactTick(name);
+            int it = name.equals("seize") ? SEIZE_IMPACT : impactTick(name);
             if (it > 0) {
                 if (isProjectileAttack(name)) it += (int) Math.min(40, Math.max(0, edgeDistance(m)) / 2.6);
                 m.telegraph(this, it, dodgeHint(name));
@@ -382,6 +419,9 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     protected void onAttackStart(String name) {}
 
     /** Below 40% health a kaiju enrages: faster, attacks twice as often, and it lets the world know. */
+    /** Event modifier: start the fight already enraged. */
+    public void forceEnrage() { if (!isEnraged()) enrage(); }
+
     protected void enrage() {
         entityData.set(ENRAGED, true);
         var speed = getAttribute(Attributes.MOVEMENT_SPEED);
@@ -670,7 +710,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             return mainAnim(state, idle, walk, run, emerge, death);
         }));
         AnimationController<KaijuEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
-        for (Attack a : attacks()) attack.triggerableAnim(a.name(), RawAnimation.begin().thenPlay(anim(a.name())));
+        for (Attack a : allAttacks()) attack.triggerableAnim(a.name(), RawAnimation.begin().thenPlay(anim(a.name())));
         for (String r : new String[]{"flinch", "stagger", "knockdown"}) attack.triggerableAnim(r, RawAnimation.begin().thenPlay(anim(r)));
         attack.triggerableAnim("grapple", RawAnimation.begin().thenLoop(anim("grapple")));
         controllers.add(attack);

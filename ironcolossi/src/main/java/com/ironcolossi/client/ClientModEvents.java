@@ -19,6 +19,7 @@ public class ClientModEvents {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         ModEntities.MECHS.values().forEach(type -> event.registerEntityRenderer(type.get(), MechRenderer::new));
+        event.registerEntityRenderer(ModEntities.CUSTOM_MECH.get(), MechRenderer::new);
         event.registerEntityRenderer(ModEntities.GRAVEMAW.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.CRAGBACK.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.SKYREAVER.get(), KaijuRenderer::new);

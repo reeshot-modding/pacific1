@@ -1,0 +1,8 @@
+{
+ "parent": "minecraft:block/orientable",
+ "textures": {
+  "top": "ironcolossi:block/mech_station_top",
+  "front": "ironcolossi:block/mech_station_front",
+  "side": "ironcolossi:block/mech_station_side"
+ }
+}

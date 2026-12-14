@@ -30,6 +30,7 @@ public class AbyssalLureItem extends Item {
             KaijuEntity k = types.get(sl.random.nextInt(types.size())).create(sl);
             if (k == null) return InteractionResultHolder.fail(stack);
             k.arriveNear(sl, player);
+            com.ironcolossi.event.KaijuEvents.begin(sl, k, player);
             sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_EMERGE, SoundSource.HOSTILE, 4f, 0.5f);
             player.displayClientMessage(Component.translatable("message.ironcolossi.lure", k.getDisplayName()).withStyle(ChatFormatting.DARK_GREEN), true);
             player.getCooldowns().addCooldown(this, 200);

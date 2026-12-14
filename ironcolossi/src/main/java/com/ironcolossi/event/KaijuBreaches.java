@@ -65,6 +65,7 @@ public final class KaijuBreaches {
         k.setEmerging(80);
         ow.addFreshEntity(k);
         k.setTarget(warned);
+        KaijuEvents.begin(ow, k, warned);
         for (ServerPlayer p : ow.players())
             p.sendSystemMessage(Component.translatable("message.ironcolossi.breach", k.getDisplayName(), (int) x, (int) z).withStyle(ChatFormatting.DARK_RED));
         warned = null;

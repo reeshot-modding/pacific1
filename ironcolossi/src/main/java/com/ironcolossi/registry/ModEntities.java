@@ -42,6 +42,11 @@ public class ModEntities {
         }
     }
 
+    /** v0.10: mechs assembled from parts at the Mech Assembly Station (one combined model, parts chosen per entity). */
+    public static final RegistryObject<EntityType<MechEntity>> CUSTOM_MECH = ENTITIES.register("custom_mech",
+            () -> EntityType.Builder.<MechEntity>of((type, level) -> new MechEntity(type, level, com.ironcolossi.entity.MechParts.spec(0, null)), MobCategory.MISC)
+                    .sized(18f, 80f).clientTrackingRange(20).updateInterval(1).fireImmune().build("custom_mech"));
+
     public static final RegistryObject<EntityType<GravemawEntity>> GRAVEMAW = ENTITIES.register("gravemaw",
             () -> EntityType.Builder.of(GravemawEntity::new, MobCategory.MONSTER)
                     .sized(20f, 80f).clientTrackingRange(20).updateInterval(1).fireImmune()
@@ -87,6 +92,7 @@ public class ModEntities {
     @SubscribeEvent
     public static void attributes(EntityAttributeCreationEvent event) {
         MECHS.forEach((spec, type) -> event.put(type.get(), MechEntity.createAttributes(spec).build()));
+        event.put(CUSTOM_MECH.get(), MechEntity.createAttributes(com.ironcolossi.entity.MechParts.spec(0, null)).build());
         event.put(GRAVEMAW.get(), GravemawEntity.createAttributes().build());
         event.put(CRAGBACK.get(), CragbackEntity.createAttributes().build());
         event.put(SKYREAVER.get(), SkyreaverEntity.createAttributes().build());

@@ -33,6 +33,10 @@ public class FightPacket {
     public static final int ARMOR_BREACH = 10;
     /** a = kaiju id: the held kaiju broke free. */
     public static final int HOLD_BROKEN = 11;
+    /** a = side (0 left, 1 right): a kaiju tore an arm off. */
+    public static final int ARM_LOST = 12;
+    /** a = kaiju id: the counter-grab worked, the mech has it in a clinch. */
+    public static final int CLINCH = 13;
 
     public final int kind, a, b, c;
     public final float x, y, z;
