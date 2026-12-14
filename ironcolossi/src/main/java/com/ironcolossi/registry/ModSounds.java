@@ -29,6 +29,7 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MECH_POWER_UP = reg("mech_power_up");
     public static final RegistryObject<SoundEvent> MECH_HURT = reg("mech_hurt");
     public static final RegistryObject<SoundEvent> MECH_ALARM = reg("mech_alarm");
+    public static final RegistryObject<SoundEvent> CITY_SIREN = reg("city_siren");
 
     // weapons
     public static final RegistryObject<SoundEvent> PLASMA_CHARGE = reg("plasma_charge");

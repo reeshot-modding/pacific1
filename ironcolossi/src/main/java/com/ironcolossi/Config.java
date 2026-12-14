@@ -25,6 +25,10 @@ public class Config {
     public static final ForgeConfigSpec.BooleanValue NPC_REINFORCEMENTS;
     public static final ForgeConfigSpec.IntValue NPC_SKILL;
     public static final ForgeConfigSpec.BooleanValue HANGAR_NPC_PILOTS;
+    public static final ForgeConfigSpec.BooleanValue CITY_ATTACKS;
+    public static final ForgeConfigSpec.DoubleValue CITY_ATTACK_CHANCE;
+    public static final ForgeConfigSpec.IntValue CITY_ATTACK_COOLDOWN;
+    public static final ForgeConfigSpec.IntValue CITY_DEFENDERS;
 
     /** How forgiving the quick-time events are: timing windows, mashing, and whether the prompt suggests an answer. */
     public enum QteDifficulty { EASY, NORMAL, HARD, EXTREME }
@@ -66,6 +70,10 @@ public class Config {
         NPC_REINFORCEMENTS = b.comment("Allow the 'Reinforcements' event: NPC-piloted mechs are airlifted in to help.").define("npcReinforcements", true);
         NPC_SKILL = b.comment("How good NPC pilots are (1-10): reaction chance and accuracy.").defineInRange("npcSkill", 6, 1, 10);
         HANGAR_NPC_PILOTS = b.comment("Mechs in generated hangars come with an NPC pilot on standby who defends the area.").define("hangarNpcPilots", true);
+        CITY_ATTACKS = b.comment("Kaiju occasionally attack generated cities while a player is inside one; NPC pilots are flown in to defend it.").define("cityAttacks", true);
+        CITY_ATTACK_CHANCE = b.comment("Chance per 10-second check (while a player is in a city that is off cooldown).").defineInRange("cityAttackChance", 0.03, 0.0, 1.0);
+        CITY_ATTACK_COOLDOWN = b.comment("Minimum minutes between attacks on the same city.").defineInRange("cityAttackCooldownMinutes", 30, 1, 100000);
+        CITY_DEFENDERS = b.comment("NPC mechs (random part builds) sent to defend a city under attack.").defineInRange("cityDefenders", 2, 0, 6);
         b.pop();
         b.push("destruction");
         DEBRIS = b.comment("Destroyed blocks fly off as tumbling debris (some settle as rubble).").define("debris", true);

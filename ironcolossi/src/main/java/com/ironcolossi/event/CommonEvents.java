@@ -30,12 +30,30 @@ public class CommonEvents {
         }
     }
 
+    /** /ironcolossi cityattack : start a kaiju attack on the city you are standing in (ops only). */
+    @SubscribeEvent
+    public static void commands(net.minecraftforge.event.RegisterCommandsEvent event) {
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("ironcolossi")
+                .requires(src -> src.hasPermission(2))
+                .then(net.minecraft.commands.Commands.literal("cityattack").executes(ctx -> {
+                    var pl = ctx.getSource().getPlayerOrException();
+                    var city = CityAttacks.cityAt(pl.serverLevel(), pl.blockPosition());
+                    if (city == null) {
+                        ctx.getSource().sendFailure(net.minecraft.network.chat.Component.literal("You are not in a city. Try /locate structure ironcolossi:city"));
+                        return 0;
+                    }
+                    CityAttacks.start(pl.serverLevel(), city, pl);
+                    return 1;
+                })));
+    }
+
     @SubscribeEvent
     public static void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         com.ironcolossi.world.HangarJobs.tick();
         KaijuBreaches.tick(event.getServer());
         KaijuEvents.tick(event.getServer());
+        CityAttacks.tick(event.getServer());
         com.ironcolossi.world.Airlifts.tick(event.getServer());
         com.ironcolossi.world.Destruction.tick(event.getServer());
     }

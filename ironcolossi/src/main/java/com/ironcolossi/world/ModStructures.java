@@ -14,4 +14,7 @@ public class ModStructures {
     public static final RegistryObject<StructureType<HangarStructure>> HANGAR = TYPES.register("hangar", () -> () -> HangarStructure.CODEC);
     public static final RegistryObject<StructurePieceType> HANGAR_PIECE = PIECES.register("hangar_piece",
             () -> (StructurePieceType.ContextlessType) HangarPiece::new);
+    public static final RegistryObject<StructureType<CityStructure>> CITY = TYPES.register("city", () -> () -> CityStructure.CODEC);
+    public static final RegistryObject<StructurePieceType> CITY_PIECE = PIECES.register("city_piece",
+            () -> (StructurePieceType.ContextlessType) CityPiece::new);
 }

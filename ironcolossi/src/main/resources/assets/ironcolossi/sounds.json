@@ -187,6 +187,15 @@
       }
     ]
   },
+  "city_siren": {
+    "subtitle": "subtitles.ironcolossi.city_siren",
+    "sounds": [
+      {
+        "name": "ironcolossi:city_siren",
+        "attenuation_distance": 400
+      }
+    ]
+  },
   "plasma_charge": {
     "subtitle": "subtitles.ironcolossi.plasma_charge",
     "sounds": [
@@ -423,24 +432,6 @@
       {
         "name": "ironcolossi:ui_mash",
         "attenuation_distance": 16
-      }
-    ]
-  },
-  "music_battle": {
-    "subtitle": "subtitles.ironcolossi.music_battle",
-    "sounds": [
-      {
-        "name": "ironcolossi:music_battle",
-        "stream": true
-      }
-    ]
-  },
-  "music_enraged": {
-    "subtitle": "subtitles.ironcolossi.music_battle",
-    "sounds": [
-      {
-        "name": "ironcolossi:music_enraged",
-        "stream": true
       }
     ]
   }

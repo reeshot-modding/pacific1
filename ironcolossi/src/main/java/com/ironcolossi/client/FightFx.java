@@ -122,6 +122,13 @@ public final class FightFx {
                 play(ModSounds.MECH_ALARM.get(), 1f, 0.9f);
                 if (mech != null) ClientShake.addFrom(null, mech.position(), 1.4f, 80);
             }
+            case FightPacket.SEIZED -> {
+                banner("SEIZED", RED);
+                prompt = null;
+                hitTime = t; hitStrength = 1.0f;
+                play(ModSounds.MECH_ALARM.get(), 1f, 1.2f);
+                if (mech != null) ClientShake.addFrom(null, mech.position(), 1.0f, 80);
+            }
             case FightPacket.CLINCH -> {
                 banner("COUNTER GRAB", CYAN);
                 prompt = null;

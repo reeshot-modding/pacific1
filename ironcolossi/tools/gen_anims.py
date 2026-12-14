@@ -193,8 +193,9 @@ def mech_anims(name, have):
     A["block_end"] = anim(0.3, False, merge({b: {"rotation": [(0, v), (0.3, Z)]} for b, v in guard.items()},
                                             hand("left", [(0, 1), (0.3, 0.35)]), hand("right", [(0, 1), (0.3, 0.35)])), have)
 
-    holdp = {"left_arm": [-84, 0, -16], "right_arm": [-84, 0, 16], "left_forearm": [-12, 0, 0], "right_forearm": [-12, 0, 0],
-             "torso": [-8, 0, 0], "head": [-6, 0, 0]}
+    # clinch: the left hand grips the kaiju high, the right fist is cocked back ready to hammer it
+    holdp = {"left_arm": [-95, 0, -6], "right_arm": [28, 0, 20], "left_forearm": [-20, 0, 0], "right_forearm": [-112, 0, 0],
+             "torso": [-4, 12, 0], "head": [-6, -8, 0]}
     def jitter(v, amp):
         return [(0, v), (0.4, [v[0] + amp, v[1], v[2] + amp * 0.5]), (0.8, [v[0] - amp * 0.5, v[1], v[2] - amp * 0.5]),
                 (1.2, [v[0] + amp * 0.7, v[1], v[2]]), (1.6, v)]
@@ -237,6 +238,34 @@ def mech_anims(name, have):
             f"{side}_forearm": {"rotation": [(0, [-12, 0, 0]), (0.1, [-95, 0, 0]), (0.2, [-4, 0, 0]), (0.35, [-12, 0, 0])]},
             "torso": {"rotation": [(0, [-8, 0, 0]), (0.1, [-6, -14 * sg, 0]), (0.2, [4, 16 * sg, 0]), (0.35, [-8, 0, 0])]}},
             hand(side, [(0, 0.95), (0.08, 1.0), (0.35, 1.0)])), have)
+    A["counter_grab"] = anim(1.0, False, merge({                # catch the lunge by the throat, knee it, settle into the clinch
+        "left_arm": {"rotation": [(0, Z), (0.15, [-112, 0, -4]), (0.3, [-95, 0, -6]), (0.55, [-72, 0, -6]), (0.75, [-92, 0, -6]), (1.0, holdp["left_arm"])]},
+        "left_forearm": {"rotation": [(0, Z), (0.15, [-4, 0, 0]), (0.3, [-18, 0, 0]), (1.0, holdp["left_forearm"])]},
+        "right_arm": {"rotation": [(0, Z), (0.15, [32, 0, 22]), (0.55, [20, 0, 18]), (1.0, holdp["right_arm"])]},
+        "right_forearm": {"rotation": [(0, Z), (0.15, [-115, 0, 0]), (1.0, holdp["right_forearm"])]},
+        "torso": {"rotation": [(0, Z), (0.15, [6, 14, 0]), (0.3, [-6, 10, 0]), (0.55, [12, 0, 0]), (0.75, [-4, 12, 0]), (1.0, holdp["torso"])]},
+        "head": {"rotation": [(0, Z), (0.15, [4, -10, 0]), (0.55, [10, 0, 0]), (1.0, holdp["head"])]},
+        "hips": {"position": [(0, Z), (0.15, [0, -2, -1.5]), (0.3, [0, -1.5, 1]), (0.55, [0, 0.5, -1]), (1.0, Z)]},
+        "right_leg": {"rotation": [(0, Z), (0.35, [-8, 0, 0]), (0.55, [-72, 0, 0]), (0.75, [-14, 0, 0]), (1.0, Z)]},
+        "right_shin": {"rotation": [(0, Z), (0.35, [20, 0, 0]), (0.55, [95, 0, 0]), (0.75, [25, 0, 0]), (1.0, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.55, [8, 0, 0]), (1.0, Z)]}},
+        hand("left", [(0, 0.35), (0.1, 0.0), (0.18, 1.0), (1.0, 0.95)]), hand("right", [(0, 0.35), (0.15, 1.0), (1.0, 1.0)])), have)
+    for side, sg in (("left", 1), ("right", -1)):                # seized: yanked, struggling, the arm rips away at 0.8 s
+        other = "right" if side == "left" else "left"
+        A[f"arm_torn_{side[0]}"] = anim(1.4, False, merge({
+            f"{side}_arm": {"rotation": [(0, Z), (0.15, [-100, 0, -25 * sg]), (0.5, [-95, 0, -32 * sg]), (0.78, [-104, 0, -36 * sg])]},
+            f"{side}_forearm": {"rotation": [(0, Z), (0.15, [0, 0, 0])]},
+            f"{other}_arm": {"rotation": [(0, Z), (0.15, [-20, 0, 14 * sg]), (0.4, [-80, 30 * sg, 25 * sg]), (0.6, [-76, 26 * sg, 22 * sg]),
+                                          (0.8, [12, 0, 28 * sg]), (1.1, [4, 0, 12 * sg]), (1.4, Z)]},
+            f"{other}_forearm": {"rotation": [(0, Z), (0.4, [-60, 0, 0]), (0.8, [-10, 0, 0]), (1.4, Z)]},
+            "torso": {"rotation": [(0, Z), (0.15, [22, 18 * sg, 6 * sg]), (0.4, [-4, -14 * sg, -4 * sg]), (0.6, [6, 10 * sg, 4 * sg]),
+                                   (0.8, [-22, -26 * sg, -10 * sg]), (1.1, [-8, -8 * sg, -4 * sg]), (1.4, Z)]},
+            "head": {"rotation": [(0, Z), (0.15, [14, 10 * sg, 0]), (0.8, [-22, -16 * sg, 0]), (1.4, Z)]},
+            "hips": {"position": [(0, Z), (0.15, [0, -1.5, -3]), (0.6, [0, -2, -2]), (0.8, [0, -2.5, 3.5]), (1.1, [0, -1, 1.5]), (1.4, Z)]},
+            "left_leg": {"rotation": [(0, Z), (0.15, [-16, 0, 0]), (0.8, [14, 0, 0]), (1.4, Z)]},
+            "right_leg": {"rotation": [(0, Z), (0.15, [12, 0, 0]), (0.8, [-10, 0, 0]), (1.4, Z)]},
+            "left_shin": {"rotation": [(0, Z), (0.15, [20, 0, 0]), (0.8, [12, 0, 0]), (1.4, Z)]}},
+            hand(side, [(0, 0.35), (0.15, 0.0)]), hand(other, [(0, 0.35), (0.4, 1.0), (0.8, 0.0), (1.4, 0.35)])), have)
     A["hit_react"] = anim(0.6, False, merge({
         "torso": {"rotation": [(0, Z), (0.08, [-14, 10, 5]), (0.25, [-6, 4, 2]), (0.6, Z)]},
         "head": {"rotation": [(0, Z), (0.08, [-18, 14, 0]), (0.3, [-6, 4, 0]), (0.6, Z)]},

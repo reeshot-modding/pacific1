@@ -1,5 +1,8 @@
 package com.ironcolossi.event;
 
+import net.minecraft.core.BlockPos;
+import com.ironcolossi.entity.MechParts;
+
 import com.ironcolossi.Config;
 import com.ironcolossi.entity.AirliftEntity;
 import com.ironcolossi.entity.KaijuEntity;
@@ -123,22 +126,48 @@ public final class KaijuEvents {
         }
     }
 
-    /** NPC-piloted preset mechs, flown in by airlift to land near the player. */
+    private static final String[] BUILD_NAMES = {"Rampart", "Breakwater", "Sentinel", "Iron Verdict", "Longshore", "Bulwark Nine",
+            "Cinder Saint", "Stormhold", "Copper Widow", "Atlas Mk II", "Grey Tide", "Lantern", "Harrow", "Old Faithful", "Tin Lion"};
+
+    /** A mech built from random parts, with an NPC pilot. */
+    public static MechEntity randomBuild(ServerLevel level, BlockPos home) {
+        MechEntity m = ModEntities.CUSTOM_MECH.get().create(level);
+        if (m == null) return null;
+        var r = level.random;
+        int packed = MechParts.pack(r.nextInt(MechParts.count(MechParts.HEAD)), r.nextInt(MechParts.count(MechParts.TORSO)),
+                r.nextInt(MechParts.count(MechParts.ARMS)), r.nextInt(MechParts.count(MechParts.LEGS)));
+        m.setParts(packed, BUILD_NAMES[r.nextInt(BUILD_NAMES.length)]);
+        m.setLivery(r.nextInt(MechEntity.LIVERIES.length));
+        m.setNpc(true, null, home);
+        return m;
+    }
+
+    /** NPC pilots in random part builds, flown in by airlift to land near {@code focus}. */
     public static void reinforcements(ServerLevel level, Player focus, int count) {
         for (int i = 0; i < count; i++) {
-            MechSpec spec = MechSpec.ALL.get(level.random.nextInt(MechSpec.ALL.size()));
-            MechEntity m = ModEntities.MECHS.get(spec).get().create(level);
-            if (m == null) continue;
             double a = level.random.nextDouble() * Math.PI * 2;
-            Vec3 target = focus.position().add(Math.cos(a) * (45 + i * 30), 0, Math.sin(a) * (45 + i * 30));
+            airliftDefender(level, focus.position().add(Math.cos(a) * (45 + i * 30), 0, Math.sin(a) * (45 + i * 30)), a);
+        }
+    }
+
+    public static MechEntity airliftDefender(ServerLevel level, Vec3 target, double a) {
+        {
             double ground = Airlifts.landingHeight(level, target);
             target = new Vec3(target.x, ground, target.z);
+            MechEntity m = randomBuild(level, BlockPos.containing(target));
+            if (m == null) return null;
+            target = new Vec3(target.x, ground, target.z);
             Vec3 start = target.add(Math.cos(a + 1.2) * 320, 140, Math.sin(a + 1.2) * 320);
-            m.setNpc(true, null, net.minecraft.core.BlockPos.containing(target));
             m.moveTo(start.x, start.y - 75, start.z, 0, 0);
             level.addFreshEntity(m);
             AirliftEntity.launch(level, m, start, target, ground, ground + 120, false, null);
+            return m;
         }
+    }
+
+    public static boolean activeNear(ServerLevel level, Vec3 pos, double r) {
+        for (Active a : ACTIVE) if (a.level == level && a.center.distanceToSqr(pos) < r * r) return true;
+        return false;
     }
 
     public static void tick(MinecraftServer server) {

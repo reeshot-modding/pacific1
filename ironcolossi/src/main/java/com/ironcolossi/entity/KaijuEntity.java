@@ -142,6 +142,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     }
 
     private void interrupt() {
+        ripSide = -1;
         if (currentAttack != null) { String a = currentAttack; currentAttack = null; onAttackEnd(a); }
     }
 
@@ -383,19 +384,44 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         return true;
     }
 
+    private int ripSide = -1;
+    private static final int RIP_TICKS = 16;
+
     private void seizeTick(int t, LivingEntity target) {
         if (target == null) return;
+        if (ripSide >= 0) {                                             // wrenching the arm: it comes off at the end
+            if (target instanceof MechEntity m) {
+                turnToward(m.getX(), m.getZ(), 2f);
+                if (t == SEIZE_IMPACT + RIP_TICKS) {
+                    m.tearOffArm(this, ripSide);
+                    roarSound();
+                    if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, m.position(), 1.4f, 150);
+                    ripSide = -1;
+                }
+            } else ripSide = -1;
+            return;
+        }
         double edge = edgeDistance(target);
         turnToward(target.getX(), target.getZ(), t < SEIZE_IMPACT ? 8f : 2f);
         if (t > 8 && t < SEIZE_IMPACT && edge > 4) walk(1.8f);          // the lunge
         if (t != SEIZE_IMPACT) return;
         if (!(target instanceof MechEntity m) || edge > 22 || m.getPinned() > 0) return;
-        if (m.counterGrabbed()) { m.startClinch(this); return; }        // countered: the mech has it in a clinch
+        if (m.counterGrabbed()) {                                       // countered: the mech has it in a clinch
+            triggerAnim("attack", "caught");
+            m.startClinch(this);
+            return;
+        }
         if (m.getDodgeTime() > 0) return;                               // dodged clean
-        if (m.armsLeft() > 0) m.tearOffArm(this);
-        else m.hurt(damageSources().mobAttack(this), dmg(90));
-        roarSound();
-        if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, m.position(), 1.4f, 150);
+        if (m.armsLeft() > 0) {                                         // got it: grip, wrench, rip (synced animations)
+            ripSide = m.armLost(0) ? 1 : m.armLost(1) ? 0 : random.nextInt(2);
+            m.beginArmTear(this, ripSide, RIP_TICKS + 4);
+            triggerAnim("attack", "seize_rip");
+            playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch() * 0.8f);
+        } else {
+            m.hurt(damageSources().mobAttack(this), dmg(90));
+            roarSound();
+            if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, m.position(), 1.4f, 150);
+        }
     }
 
     protected void startAttack(String name) {
@@ -711,7 +737,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         }));
         AnimationController<KaijuEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
         for (Attack a : allAttacks()) attack.triggerableAnim(a.name(), RawAnimation.begin().thenPlay(anim(a.name())));
-        for (String r : new String[]{"flinch", "stagger", "knockdown"}) attack.triggerableAnim(r, RawAnimation.begin().thenPlay(anim(r)));
+        for (String r : new String[]{"flinch", "stagger", "knockdown", "seize_rip", "caught"}) attack.triggerableAnim(r, RawAnimation.begin().thenPlay(anim(r)));
         attack.triggerableAnim("grapple", RawAnimation.begin().thenLoop(anim("grapple")));
         controllers.add(attack);
     }

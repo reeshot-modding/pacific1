@@ -110,6 +110,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private static final EntityDataAccessor<Integer> LOST = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     /** Clinch punches landed on the held kaiju (the finisher prompt appears after a few). */
     private static final EntityDataAccessor<Integer> CLINCH_HITS = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** Ticks left locked in a kaiju's grip while it wrenches an arm off (no control). */
+    private static final EntityDataAccessor<Integer> SEIZED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     private int clinchCooldown, lastPunchArm;
     private boolean lastGuardInput;
     private long counterGrabAt = Long.MIN_VALUE;
@@ -214,10 +216,24 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public int armsLeft() { return 2 - Integer.bitCount(getLost() & 3); }
     public int getClinchHits() { return entityData.get(CLINCH_HITS); }
 
-    /** A kaiju's grab got through: it wrenches one arm off at the shoulder. */
-    public void tearOffArm(KaijuEntity k) {
+    public int getSeized() { return entityData.get(SEIZED); }
+
+    /** A kaiju's grab got through: locked in its grip while the arm is wrenched (the tear comes a moment later). */
+    public void beginArmTear(KaijuEntity k, int side, int ticks) {
+        entityData.set(SEIZED, ticks);
+        entityData.set(BLOCKING, false);
+        comboStep = 0;
+        if (getActiveSlot() >= 0) { entityData.set(ACTIVE, -1); entityData.set(BLADE_OUT, false); }
+        triggerAnim("attack", side == 0 ? "arm_torn_l" : "arm_torn_r");
+        playAt(ModSounds.MECH_ALARM.get(), 50, 4f, 1.2f);
+        playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 6f, 0.5f);
+        fx(FightPacket.SEIZED, side, ticks, 0);
+    }
+
+    /** ...and it comes off at the shoulder. */
+    public void tearOffArm(KaijuEntity k, int side) {
         if (!(level() instanceof ServerLevel sl) || armsLeft() <= 0) return;
-        int side = armLost(0) ? 1 : armLost(1) ? 0 : random.nextInt(2);
+        if (armLost(side)) side = 1 - side;
         entityData.set(LOST, getLost() | (1 << side));
         Vec3 at = TitanUtil.local(this, (side == 0 ? 1 : -1) * spec.armX(), spec.shoulderY() - 8, 0);
         TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, at, 1, 0, 0, 0, 0);
@@ -284,6 +300,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(PARTS, 0);
         entityData.define(LOST, 0);
         entityData.define(CLINCH_HITS, 0);
+        entityData.define(SEIZED, 0);
         entityData.define(NPC, false);
     }
 
@@ -330,7 +347,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
      * here a charge is spent and the mech becomes untouchable for a moment.
      */
     public void serverDodge(int dir) {
-        if (!(level() instanceof ServerLevel sl) || getDodges() <= 0 || isCarried() || !isAlive()) return;
+        if (!(level() instanceof ServerLevel sl) || getDodges() <= 0 || isCarried() || !isAlive() || getSeized() > 0) return;
         entityData.set(DODGES, getDodges() - 1);
         entityData.set(DODGE_TIME, DODGE_IFRAMES);
         entityData.set(BLOCKING, false);
@@ -442,42 +459,49 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             return;
         }
         if (target == null) { npcIdle(sl); return; }
+        Vec3 home = npcHome == null ? null : Vec3.atBottomCenterOf(npcHome);
+        if (home != null && target.distanceToSqr(home) > 260 * 260) { npcIdle(sl); return; }   // only defends its own area
         setLockId(target.getId());
         setAim(target.headPoint());
-        double edge = Math.hypot(target.getX() - getX(), target.getZ() - getZ()) - target.getBbWidth() / 2 - getBbWidth() / 2;
-        double meleeRange = spec.reach() * TitanUtil.K * 0.55;
-        if (edge > meleeRange) getMoveControl().setWantedPosition(target.getX(), target.getY(), target.getZ(), 1.0);
-        else {
+        double dx = target.getX() - getX(), dz = target.getZ() - getZ();
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        // the fists land about 0.8 reach in front of the hull: stand so the kaiju's centre is right there
+        double strike = spec.reach() * TitanUtil.K * 0.78;
+        float want = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
+        float off = Math.abs(Mth.wrapDegrees(want - getYRot()));
+        if (dist > strike + 7) {
+            getMoveControl().setWantedPosition(target.getX() - dx / dist * strike, target.getY(), target.getZ() - dz / dist * strike, 1.0);
+        } else if (dist < strike - 9) {                                          // too close: step back out of the clinch
+            getMoveControl().setWantedPosition(getX() - dx / dist * 12, getY(), getZ() - dz / dist * 12, 0.7);
+        } else {
             getNavigation().stop();
-            getLookControl().setLookAt(target, 30f, 30f);
-            float want = (float) (Mth.atan2(target.getZ() - getZ(), target.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
-            setYRot(Mth.approachDegrees(getYRot(), want, 6f));
-            yBodyRot = getYRot();
+            getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0.0);
         }
+        setYRot(Mth.approachDegrees(getYRot(), want, 4.5f));
+        yBodyRot = getYRot();
+        yHeadRot = getYRot();
         if (npcGuardTicks > 0) return;
-        if (edge <= meleeRange) {
+        boolean inStrike = Math.abs(dist - strike) <= 11 && off < 22;
+        if (inStrike) {
             if (target.isStaggered() && grabCooldown <= 0 && random.nextInt(4) == 0) { serverGrab(); return; }
-            if (--npcMeleeDelay <= 0) { npcMeleeDelay = 6 + random.nextInt(6); serverMelee(); }
+            if (--npcMeleeDelay <= 0) { npcMeleeDelay = 5 + random.nextInt(5); serverMelee(); }
         }
-        if (--npcFireDelay <= 0 && getActiveSlot() < 0) {
+        if (--npcFireDelay <= 0 && getActiveSlot() < 0 && off < 30) {
             npcFireDelay = 30 + random.nextInt(50);
             for (int tries = 0; tries < 5; tries++) {
                 int slot = random.nextInt(SLOTS);
                 WeaponType w = getWeapon(slot);
                 boolean ranged = w.impulse == WeaponType.Impulse.NONE && w != WeaponType.HAMMER_FIST && w != WeaponType.QUAKE_STOMP
                         && w != WeaponType.SEISMIC_SLAM && w != WeaponType.ARC_BLADE && w != WeaponType.TWIN_BLADES;
-                if (getCooldown(slot) == 0 && (ranged ? edge > 18 : edge <= meleeRange)) { tryFire(slot, null); break; }
+                if (getCooldown(slot) == 0 && (ranged ? dist > strike + 4 : inStrike)) { tryFire(slot, null); break; }
             }
         }
     }
 
+    /** No kaiju to fight: walk back to the post (where it was hired or landed) and stand guard. It doesn't tag along. */
     private void npcIdle(ServerLevel sl) {
-        Player owner = npcOwner == null ? null : sl.getPlayerByUUID(npcOwner);
         setLockId(-1);
-        if (owner != null && owner.level() == level()) {
-            double d = distanceTo(owner);
-            if (d > 55 && d < 600) getMoveControl().setWantedPosition(owner.getX(), owner.getY(), owner.getZ(), 0.9);
-        } else if (npcHome != null && distanceToSqr(Vec3.atBottomCenterOf(npcHome)) > 30 * 30) {
+        if (npcHome != null && distanceToSqr(Vec3.atBottomCenterOf(npcHome)) > 30 * 30) {
             getMoveControl().setWantedPosition(npcHome.getX() + 0.5, npcHome.getY(), npcHome.getZ() + 0.5, 0.8);
         }
     }
@@ -489,7 +513,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public int getMashProgress() { return entityData.get(MASH); }
     public int getCounter() { return entityData.get(COUNTER); }
     public int getStrain() { return entityData.get(STRAIN); }
-    public boolean isBusy() { return comboStep > 0 || grabTick >= 0 || holdAction > 0; }
+    public boolean isBusy() { return comboStep > 0 || grabTick >= 0 || holdAction > 0 || getSeized() > 0; }
 
     /** Hull damage stage: 0 intact, 1 dented (some plates gone), 2 battered, 3 critical. */
     public int damageStage() {
@@ -527,6 +551,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public void serverMelee() {
         if (!(level() instanceof ServerLevel sl) || !isAlive() || isCarried()) return;
         if (getPinned() > 0) { mash(sl); return; }
+        if (getSeized() > 0) return;
         if (getHeldId() >= 0) { clinchPunch(sl); return; }
         if (isBlocking() || getActiveSlot() >= 0 || grabTick >= 0 || armsLeft() == 0) return;
         if (comboStep > 0) {
@@ -541,7 +566,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         KaijuEntity k = getHeld();
         if (k == null || holdAction > 0 || clinchCooldown > 0 || armsLeft() == 0) return;
         clinchCooldown = 4;
-        lastPunchArm = armLost(1) ? 0 : armLost(0) ? 1 : 1 - lastPunchArm;
+        lastPunchArm = armLost(1) ? 0 : 1;                   // the left hand keeps hold, the right does the hitting
         triggerAnim("attack", lastPunchArm == 0 ? "clinch_punch_l" : "clinch_punch_r");
         int hits = getClinchHits() + 1;
         entityData.set(CLINCH_HITS, hits);
@@ -618,6 +643,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
 
     /** Right mouse held (sent with the aim packet). */
     public void setGuard(boolean on) {
+        if (getSeized() > 0) on = false;
         boolean pressed = on && !lastGuardInput;
         lastGuardInput = on;
         if (getHeldId() >= 0) {                       // while holding a kaiju, right click slams it down
@@ -666,7 +692,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         holdTicks = 0;
         holdLimit = (k.isEnraged() ? 60 : 80) + (isCustom() ? MechParts.grip(getBuild()) : 0);
         holdAction = 0;
-        triggerAnim("attack", "grab");
+        triggerAnim("attack", "counter_grab");
+        clinchCooldown = 14;                              // let the catch play before the first punch
         entityData.set(COUNTER, COUNTER_TICKS);
         Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.7);
         sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_GRAB.get(), SoundSource.NEUTRAL, 8f, 0.85f);
@@ -1010,11 +1037,15 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             float want = player.getYRot();
             LivingEntity lock = getLockTarget();
             if (lock != null) want = (float) (Mth.atan2(lock.getZ() - getZ(), lock.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
-            float rate = spec == MechSpec.SKYLANCE ? 5f : spec == MechSpec.IRONROOT_GOLIATH ? 2.6f : 3.6f;
-            if (!freeLook || lock != null) {
-                float yaw = Mth.approachDegrees(getYRot(), want, rate);
+            // turning has momentum: the hull eases into a turn and settles out of it instead of snapping at a fixed rate
+            // (and yRotO is left alone, so the turn is interpolated smoothly between ticks)
+            float maxRate = 2.2f + (float) spec.speed() * 7f;
+            float diff = (!freeLook || lock != null) ? Mth.wrapDegrees(want - getYRot()) : 0f;
+            float targetVel = Mth.clamp(diff * 0.22f, -maxRate, maxRate);
+            turnVel += (targetVel - turnVel) * 0.3f;
+            if (Math.abs(turnVel) > 1.0E-3f) {
+                float yaw = getYRot() + turnVel;
                 setYRot(yaw);
-                yRotO = yaw;
                 yBodyRot = yaw;
             }
             if (pendingJump > 0 && onGround()) {
@@ -1033,7 +1064,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     protected Vec3 getRiddenInput(Player player, Vec3 input) {
         WeaponType w = getActiveWeapon();
         Vec3 raw = Vec3.ZERO;
-        if (!isDeadOrDying() && getPinned() <= 0 && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
+        if (!isDeadOrDying() && getPinned() <= 0 && getSeized() <= 0 && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
             float forward = player.zza;
             if (forward < 0) forward *= 0.55f;
             raw = new Vec3(player.xxa * 0.7f, 0, forward);
@@ -1045,15 +1076,19 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         return smoothInput;
     }
 
+    private float turnVel, speedFactor = 1f;
+
     @Override
     protected float getRiddenSpeed(Player player) {
         double s = getAttributeValue(Attributes.MOVEMENT_SPEED) * Config.MECH_SPEED_MULTIPLIER.get();
         float boost = level().isClientSide ? boostRamp : isBoosting() ? 1f : 0f;
         s *= 1 + 0.8 * boost;                                // eases in and out instead of snapping to full speed
-        if (getActiveSlot() >= 0) s *= 0.5;
-        if (clientGuard || isBlocking()) s *= 0.4;
-        if (getHeldId() >= 0) s *= 0.45;
-        return (float) s;
+        float want = 1f;                                     // guard / weapons / holding slow the mech gradually, not in one step
+        if (getActiveSlot() >= 0) want *= 0.5f;
+        if (clientGuard || isBlocking()) want *= 0.4f;
+        if (getHeldId() >= 0) want *= 0.45f;
+        speedFactor = Mth.approach(speedFactor, want, 0.06f);
+        return (float) (s * speedFactor);
     }
 
     // jump jets (hold and release jump while piloting)
@@ -1401,6 +1436,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             }
             if (getCounter() > 0) entityData.set(COUNTER, getCounter() - 1);
             if (clinchCooldown > 0) clinchCooldown--;
+            if (getSeized() > 0) entityData.set(SEIZED, getSeized() - 1);
             if (isAlive()) tickNpc(slv);
             if (incomingKaiju >= 0 && level().getGameTime() > incomingImpact + 4) { incomingKaiju = -1; incomingSeize = false; }
             if (isBlocking() && getControllingPassenger() == null) entityData.set(BLOCKING, false);
@@ -1623,7 +1659,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             attack.triggerableAnim(w.anim, RawAnimation.begin().thenPlay(anim(w.anim)));
         attack.triggerableAnim("jump", RawAnimation.begin().thenPlay(anim("jump")));
         for (String d : new String[]{"dodge_left", "dodge_right", "dodge_back", "combo1", "combo2", "combo3", "grab", "throw", "slam_held", "hit_react",
-                "clinch_punch_l", "clinch_punch_r"})
+                "clinch_punch_l", "clinch_punch_r", "counter_grab", "arm_torn_l", "arm_torn_r"})
             attack.triggerableAnim(d, RawAnimation.begin().thenPlay(anim(d)));
         controllers.add(attack);
     }

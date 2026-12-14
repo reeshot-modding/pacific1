@@ -210,6 +210,47 @@ def seize(name, R):
     return {"animation_length": T, "bones": B}
 
 
+def seize_rip(name, R):
+    """Got the mech: grip, wrench one way, wrench back, rip the arm off at 0.8 s and rear up with it."""
+    B, T = {}, 1.6
+    ts = [0, 0.3, 0.6, 0.8, 1.2, T]
+    def P(*v): return list(zip(ts, [*v, Z]))
+    put(B, R["core"], "rotation", P([14, 0, 0], [12, 18, 4], [8, -22, -4], [-14, 6, 0], [-10, 0, 0]))
+    put(B, R["core"], "position", P([0, -2, -6], [0, -2, -5], [0, -1, -3], [0, 0, 4], [0, 0, 3]))
+    for b in R["spine"]: put(B, b, "rotation", P([12, 0, 0], [10, 12, 0], [8, -14, 0], [-16, 0, 0], [-12, 0, 0]))
+    put(B, R["head"], "rotation", P([12, 0, 0], [16, 24, 8], [16, -28, -8], [-28, 0, 0], [-22, 6, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", P([10, 0, 0], [6, 0, 0], [6, 0, 0], [48, 0, 0], [40, 0, 0]))
+    for m in R.get("mandibles", []):
+        s_ = 1 if "left" in m else -1
+        put(B, m, "rotation", P([0, -12 * s_, 0], [0, -14 * s_, 0], [0, -14 * s_, 0], [0, 30 * s_, 0], [0, 24 * s_, 0]))
+    for up, lo, sd in R["arms"]:
+        if R.get("wings"):
+            put(B, up, "rotation", P([-25, 0, -15 * sd], [-20, 0, -10 * sd], [-20, 0, -10 * sd], [0, 0, 55 * sd], [0, 0, 45 * sd]))
+        else:
+            put(B, up, "rotation", P([-85, 0, 12 * sd], [-60, 0, 20 * sd], [-30, 0, 26 * sd], [-140, 0, 30 * sd], [-120, 0, 24 * sd]))
+            put(B, lo, "rotation", P([-35, 0, 0], [-50, 0, 0], [-60, 0, 0], [-20, 0, 0], [-30, 0, 0]))
+    for up, lo, sd in R["legs"][:2]:
+        put(B, up, "rotation", P([-18, 0, 0], [-10, 0, 0], [-10, 0, 0], [10, 0, 0], [6, 0, 0]))
+        put(B, lo, "rotation", P([20, 0, 0], [14, 0, 0], [14, 0, 0], [8, 0, 0], [6, 0, 0]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", P([0, -6, 0], [0, 14 + 4 * i, 0], [0, -18 - 4 * i, 0], [0, 10, 0], [0, 6, 0]))
+    return {"animation_length": T, "bones": B}
+
+
+def caught(name, R):
+    """Countered: yanked forward by the throat, then a knee to the gut at 0.55 s."""
+    B, T = {}, 0.85
+    ts = [0, 0.15, 0.4, 0.58, T]
+    def P(*v): return list(zip(ts, [Z, *v, Z]))
+    put(B, R["core"], "rotation", P([16, 0, 0], [12, 0, 0], [-12, 0, 4], [-4, 0, 0]))
+    for b in R["spine"]: put(B, b, "rotation", P([14, 0, 0], [10, 0, 0], [-12, 0, 0], [-4, 0, 0]))
+    put(B, R["head"], "rotation", P([24, 0, 0], [18, -6, 0], [-26, 12, 6], [-8, 0, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", P([32, 0, 0], [26, 0, 0], [45, 0, 0], [15, 0, 0]))
+    for up, lo, sd in R["arms"]:
+        if not R.get("wings"): put(B, up, "rotation", P([-50, 0, -20 * sd], [-60, 0, -14 * sd], [10, 0, -30 * sd], [0, 0, -10 * sd]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", P([0, -8, 0], [0, 6, 0], [0, 18 + 4 * i, 0], [0, 4, 0]))
+    return {"animation_length": T, "bones": B}
+
+
 def to_json(a, have):
     out = {"animation_length": a["animation_length"], "bones": {}}
     if a.get("loop"): out["loop"] = True
@@ -248,6 +289,8 @@ def add_reactions(name):
     A[f"animation.{name}.held"] = to_json(held(R), have)
     A[f"animation.{name}.grapple"] = to_json(grapple(name, R), have)
     A[f"animation.{name}.seize"] = to_json(seize(name, R), have)
+    A[f"animation.{name}.seize_rip"] = to_json(seize_rip(name, R), have)
+    A[f"animation.{name}.caught"] = to_json(caught(name, R), have)
     json.dump(an, open(path, "w"))
 
 

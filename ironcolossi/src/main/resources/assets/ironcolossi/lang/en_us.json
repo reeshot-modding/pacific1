@@ -148,5 +148,6 @@
   "message.ironcolossi.station_built": "Mech assembled: use the Custom Mech Core on the ground to deploy it",
   "message.ironcolossi.npc_hired": "%s now flies your %s",
   "message.ironcolossi.npc_dismissed": "%s has left the cockpit",
-  "subtitles.ironcolossi.music_battle": "Battle music"
+  "subtitles.ironcolossi.music_battle": "Battle music",
+  "subtitles.ironcolossi.city_siren": "Air-raid siren wails"
 }

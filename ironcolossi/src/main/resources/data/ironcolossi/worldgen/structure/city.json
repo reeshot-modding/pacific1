@@ -1,0 +1,7 @@
+{
+  "type": "ironcolossi:city",
+  "biomes": "#ironcolossi:has_city",
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_box",
+  "spawn_overrides": {}
+}

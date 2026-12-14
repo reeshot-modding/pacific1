@@ -37,6 +37,8 @@ public class FightPacket {
     public static final int ARM_LOST = 12;
     /** a = kaiju id: the counter-grab worked, the mech has it in a clinch. */
     public static final int CLINCH = 13;
+    /** a = side, b = ticks: caught in a kaiju's grip, the arm is being wrenched. */
+    public static final int SEIZED = 14;
 
     public final int kind, a, b, c;
     public final float x, y, z;

@@ -351,6 +351,20 @@ def mech_alarm(seed):
     return finish(reverb(band(x, 300, 3500), 0.6, 0.12), 0.75)
 
 
+def city_siren(seed):
+    """Civil-defence siren: two rising/falling wails with a slight detuned second rotor, heard across the city."""
+    n = int(SR * 9.0)
+    t = np.arange(n) / SR
+    cyc = 4.5
+    ph = (t % cyc) / cyc
+    env_f = np.where(ph < 0.55, np.sin(ph / 0.55 * np.pi / 2), np.cos((ph - 0.55) / 0.45 * np.pi / 2))
+    f = 260 + 420 * env_f
+    x = osc(f, "saw") * 0.5 + osc(f * 1.5, "square") * 0.18 + osc(f * 1.007, "saw") * 0.3
+    amp = 0.25 + 0.75 * env_f
+    x = x * amp * np.minimum(1, t / 0.4) * np.minimum(1, (t[-1] - t) / 0.6)
+    return finish(reverb(band(x, 200, 3000), 0.9, 0.35), 0.8)
+
+
 # ---------------------------------------------------------------- weapons
 def plasma_charge(seed):
     rng = np.random.default_rng(seed)
@@ -589,6 +603,7 @@ SOUNDS = {
     "mech_power_up": (mech_power_up, 1, 24, "Mech powers up"),
     "mech_hurt": (mech_hurt, 2, 40, "Mech takes damage"),
     "mech_alarm": (mech_alarm, 1, 16, "Cockpit alarm"),
+    "city_siren": (city_siren, 1, 400, "Air-raid siren wails"),
     "plasma_charge": (plasma_charge, 1, 32, "Plasma charges"),
     "plasma_fire": (plasma_fire, 2, 56, "Plasma fires"),
     "missile_launch": (missile_launch, 3, 40, "Missile launches"),

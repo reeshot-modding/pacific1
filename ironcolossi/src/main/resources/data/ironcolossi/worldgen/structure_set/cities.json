@@ -1,0 +1,4 @@
+{
+  "structures": [ { "structure": "ironcolossi:city", "weight": 1 } ],
+  "placement": { "type": "minecraft:random_spread", "spacing": 56, "separation": 30, "salt": 77120931 }
+}
