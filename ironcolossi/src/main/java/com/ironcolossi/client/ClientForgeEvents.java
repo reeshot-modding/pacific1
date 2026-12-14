@@ -32,10 +32,12 @@ public class ClientForgeEvents {
         MechEntity mech = mc.player.getVehicle() instanceof MechEntity m ? m : null;
         TargetLock.tick(mc, mech);
 
-        while (ModKeys.BOARD.consumeClick()) {
-            if (mech == null && mc.player.getVehicle() == null) ModNetwork.CHANNEL.sendToServer(PilotPacket.board());
+        while (ModKeys.BOARD.consumeClick()) {                 // R: board on foot, lock on / release in a mech
+            if (mech != null) TargetLock.toggle(mc, mech);
+            else if (mc.player.getVehicle() == null) ModNetwork.CHANNEL.sendToServer(PilotPacket.board());
         }
-        while (ModKeys.INTERIOR.consumeClick()) ModNetwork.CHANNEL.sendToServer(PilotPacket.interior());
+        while (ModKeys.INTERIOR.consumeClick()) { if (mech != null) ModNetwork.CHANNEL.sendToServer(PilotPacket.cockpit()); }
+        if (mech != null) DodgeInput.tick(mc, mech);
         while (ModKeys.CAMERA.consumeClick()) { if (mech != null) TitanCamera.toggle(mc); }
         while (ModKeys.LOCK.consumeClick()) { if (mech != null) TargetLock.cycle(mc, mech); }
         for (int i = 0; i < ModKeys.WEAPONS.length; i++) {

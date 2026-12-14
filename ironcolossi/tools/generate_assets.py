@@ -20,6 +20,8 @@ from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, para
 from gen_real import build_real
 import gen_kaiju_real as real
 import gen_carcass
+import gen_mech_real
+import gen_cockpit
 import gen_airlift
 import gen_sounds
 
@@ -254,11 +256,10 @@ KAIJU = {"gravemaw": (real.gravemaw, gravemaw_anims), "cragback": (real.cragback
 CARCASS_MASS = {"gravemaw": 600, "cragback": 800, "skyreaver": 450, "tidewrath": 550, "magmaroth": 700, "broodmother": 500}
 
 if __name__ == "__main__":
-    for name, fn in MECHS.items():
-        bones, pal = fn()
-        build(name, bones, pal, DESC)
+    for name in MECHS:                                  # detailed hard-surface mechs (gen_mech_real.py)
+        bones, pal = gen_mech_real.build_mech(name)
         mech_anims(name, {b["name"] for b in bones})
-        core_item(name, pal)
+        core_item(name, dict(pal, plate=pal["paint"]))
     for name, (fn, anims) in KAIJU.items():
         sculpt, pal = fn()
         corpse = name in CARCASS_MASS
@@ -275,4 +276,7 @@ if __name__ == "__main__":
     build("airlift", lift_bones, lift_pal, {"visible_bounds_width": 80, "visible_bounds_height": 24, "visible_bounds_offset": [0, 0, 0]})
     gen_airlift.airlift_anims({b["name"] for b in lift_bones})
     gen_sounds.generate()
+    gen_cockpit.build_cockpit()         # the head cockpit drawn around the pilot in first person
+    gen_cockpit.hud_textures()
+    gen_cockpit.projectile_textures()
     print("assets generated")

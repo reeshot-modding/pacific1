@@ -36,10 +36,5 @@ public class ModTabs {
                 out.accept(ModItems.REACTOR_CORE.get());
                 out.accept(ModItems.HANGAR_KIT.get());
                 out.accept(ModBlocks.REPAIR_STATION.get());
-                out.accept(ModBlocks.PILOT_SEAT.get());
-                out.accept(ModBlocks.MECH_HATCH.get());
-                out.accept(ModBlocks.LOADOUT_CONSOLE.get());
-                out.accept(ModBlocks.PAINT_CONSOLE.get());
-                out.accept(ModBlocks.STATUS_CONSOLE.get());
             }).build());
 }

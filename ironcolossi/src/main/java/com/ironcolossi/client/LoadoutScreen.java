@@ -8,16 +8,23 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Loadout Console screen: choose which weapon sits on each of the five weapon keys. */
+/** Cockpit menu: choose which weapon sits on each of the five weapon keys, and the mech's paint scheme. */
 public class LoadoutScreen extends Screen {
     private final int[] slots;
     private final String mechName;
     private final Button[] names = new Button[5];
+    private int livery;
+    private Button paint;
 
-    public LoadoutScreen(int[] slots, String mechName) {
+    public LoadoutScreen(int[] slots, String mechName, int livery) {
         super(Component.translatable("screen.ironcolossi.loadout"));
         this.slots = slots.clone();
         this.mechName = mechName;
+        this.livery = livery;
+    }
+
+    private Component paintLabel() {
+        return Component.translatable("screen.ironcolossi.paint", com.ironcolossi.entity.MechEntity.LIVERIES[Math.floorMod(livery, com.ironcolossi.entity.MechEntity.LIVERIES.length)]);
     }
 
     @Override
@@ -31,11 +38,15 @@ public class LoadoutScreen extends Screen {
             names[i] = addRenderableWidget(Button.builder(label(i), b -> shift(slot, 1)).bounds(cx - 86, y, 172, 20).build());
             addRenderableWidget(Button.builder(Component.literal(">"), b -> shift(slot, 1)).bounds(cx + 90, y, 20, 20).build());
         }
+        paint = addRenderableWidget(Button.builder(paintLabel(), b -> {
+            livery = Math.floorMod(livery + 1, com.ironcolossi.entity.MechEntity.LIVERIES.length);
+            paint.setMessage(paintLabel());
+        }).bounds(cx - 110, top + 146, 220, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.ironcolossi.apply"), b -> {
-            ModNetwork.CHANNEL.sendToServer(new LoadoutPacket(slots, mechName));
+            ModNetwork.CHANNEL.sendToServer(new LoadoutPacket(slots, mechName, livery));
             onClose();
-        }).bounds(cx - 110, top + 150, 106, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).bounds(cx + 4, top + 150, 106, 20).build());
+        }).bounds(cx - 110, top + 172, 106, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).bounds(cx + 4, top + 172, 106, 20).build());
     }
 
     private Component label(int i) {
@@ -53,8 +64,8 @@ public class LoadoutScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         renderBackground(g);
         int cx = width / 2, top = height / 2 - 70;
-        g.fill(cx - 120, top - 8, cx + 120, top + 178, 0xCC0E1418);
-        g.drawCenteredString(font, Component.literal(mechName.toUpperCase() + " // WEAPON LOADOUT"), cx, top, 0x5DFFCF);
+        g.fill(cx - 120, top - 8, cx + 120, top + 200, 0xCC0E1418);
+        g.drawCenteredString(font, Component.literal(mechName.toUpperCase() + " // COCKPIT"), cx, top, 0x5DFFCF);
         g.drawCenteredString(font, Component.translatable("screen.ironcolossi.loadout_hint"), cx, top + 10, 0x8FB8B0);
         super.render(g, mouseX, mouseY, partialTick);
     }

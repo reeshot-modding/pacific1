@@ -402,6 +402,15 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
     @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushable() { return false; }
+    /** Walking into a kaiju (or crowding it) never moves it; it can still shove small things aside. */
+    @Override public void push(Entity other) {
+        if (other instanceof KaijuEntity || other instanceof MechEntity || isPassengerOfSameVehicle(other) || other.noPhysics) return;
+        double dx = other.getX() - getX(), dz = other.getZ() - getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
+        if (d < 0.01 || other.isVehicle() || !other.isPushable()) return;
+        d = Math.sqrt(d);
+        other.push(dx / d * 0.05 / d, 0, dz / d * 0.05 / d);
+    }
+    @Override public void push(double x, double y, double z) {}
     /** Giants step over carcasses instead of snagging on them; people and small mobs still bump into them. */
     @Override public boolean canCollideWith(Entity other) { return !(other instanceof CarcassPart) && super.canCollideWith(other); }
     @Override public boolean isPushedByFluid() { return false; }

@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 public final class ClientHooks {
     private ClientHooks() {}
 
-    public static void openLoadout(int[] slots, String mechName) {
-        Minecraft.getInstance().setScreen(new LoadoutScreen(slots, mechName));
+    public static void openLoadout(int[] slots, String mechName, int livery) {
+        Minecraft.getInstance().setScreen(new LoadoutScreen(slots, mechName, livery));
     }
 }

@@ -70,6 +70,9 @@ public class ModEntities {
             () -> EntityType.Builder.of(ParasiteEntity::new, MobCategory.MONSTER)
                     .sized(1.2f, 0.7f).clientTrackingRange(8).build("parasite"));
 
+    public static final RegistryObject<EntityType<com.ironcolossi.entity.DebrisEntity>> DEBRIS = ENTITIES.register("debris",
+            () -> EntityType.Builder.<com.ironcolossi.entity.DebrisEntity>of(com.ironcolossi.entity.DebrisEntity::new, MobCategory.MISC)
+                    .sized(0.9f, 0.9f).clientTrackingRange(8).updateInterval(20).build("debris"));
     public static final RegistryObject<EntityType<com.ironcolossi.entity.AirliftEntity>> AIRLIFT = ENTITIES.register("airlift",
             () -> EntityType.Builder.<com.ironcolossi.entity.AirliftEntity>of(com.ironcolossi.entity.AirliftEntity::new, MobCategory.MISC)
                     .sized(4f, 4f).clientTrackingRange(24).updateInterval(1).fireImmune().build("airlift"));

@@ -28,7 +28,8 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.PARASITE.get(), com.ironcolossi.client.renderer.ParasiteRenderer::new);
         event.registerEntityRenderer(ModEntities.KAIJU_CARCASS.get(), com.ironcolossi.client.renderer.CarcassRenderer::new);
         event.registerEntityRenderer(ModEntities.AIRLIFT.get(), com.ironcolossi.client.renderer.AirliftRenderer::new);
-        event.registerEntityRenderer(ModEntities.TITAN_PROJECTILE.get(), NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.TITAN_PROJECTILE.get(), com.ironcolossi.client.renderer.TitanProjectileRenderer::new);
+        event.registerEntityRenderer(ModEntities.DEBRIS.get(), com.ironcolossi.client.renderer.DebrisRenderer::new);
     }
 
     @SubscribeEvent
@@ -36,6 +37,7 @@ public class ClientModEvents {
         for (KeyMapping k : ModKeys.WEAPONS) event.register(k);
         event.register(ModKeys.BOARD);
         event.register(ModKeys.INTERIOR);
+        event.register(ModKeys.DODGE);
         event.register(ModKeys.CAMERA);
         event.register(ModKeys.LOCK);
         event.register(ModKeys.FREE_LOOK);

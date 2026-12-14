@@ -250,6 +250,7 @@ public class AirliftEntity extends Entity implements GeoEntity {
         mech.yHeadRot = heading;
         mech.setDeltaMovement(Vec3.ZERO);
         mech.fallDistance = 0;
+        mech.setOnGround(false);
     }
 
     private void depart() {

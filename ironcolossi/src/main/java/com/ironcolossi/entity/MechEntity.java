@@ -2,8 +2,6 @@ package com.ironcolossi.entity;
 
 import com.ironcolossi.Config;
 import com.ironcolossi.client.ClientShake;
-import com.ironcolossi.interior.Interiors;
-import com.ironcolossi.interior.MechInteriors;
 import com.ironcolossi.network.ModNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -64,7 +62,7 @@ import java.util.Set;
 
 /**
  * A pilotable war mech (~80 blocks tall). One class drives every mech; the {@link MechSpec} decides its stats and
- * model, while the weapon loadout and paint can be changed from consoles inside the mech's interior.
+ * model, while the weapon loadout and paint can be changed from the cockpit menu (the pilot sits in the head).
  */
 public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideableJumping {
     public static final int SLOTS = 5;
@@ -88,16 +86,23 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private static final EntityDataAccessor<Integer> LOCK = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     /** True while an airlift formation is carrying this mech on its cables. */
     private static final EntityDataAccessor<Boolean> CARRIED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Dodge charges left, and ticks of the current dodge (the mech can't be hit while it lasts). */
+    private static final EntityDataAccessor<Integer> DODGES = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DODGE_TIME = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    public static final int MAX_DODGES = 2, DODGE_RECHARGE = 70, DODGE_IFRAMES = 12;
+    private int dodgeRecharge;
+    /** Client side, while this mech is piloted here: remaining dodge ticks and the dodge velocity. */
+    public int dodgeTicks;
+    public Vec3 dodgeVel = Vec3.ZERO;
 
     private final MechSpec spec;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private final RawAnimation idle, walk, run, death;
+    private final RawAnimation idle, walk, run, death, hang;
 
     private int weaponTick;
     private Vec3 aim;
     private final Set<Integer> hitThisMove = new HashSet<>();
     private double lastX, lastZ;
-    private int interiorId;
 
     // piloting state (lives on the controlling client; mirrored to the server where it matters)
     private Vec3 smoothInput = Vec3.ZERO;
@@ -118,6 +123,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         this.walk = RawAnimation.begin().thenLoop(anim("walk"));
         this.run = RawAnimation.begin().thenLoop(anim("run"));
         this.death = RawAnimation.begin().thenPlayAndHold(anim("death"));
+        this.hang = RawAnimation.begin().thenLoop(anim("hang"));
         for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], spec.weapons().get(i).ordinal());
         setMaxUpStep(9f);
         setPersistenceRequired();
@@ -152,6 +158,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(BOOSTING, false);
         entityData.define(LOCK, -1);
         entityData.define(CARRIED, false);
+        entityData.define(DODGES, MAX_DODGES);
+        entityData.define(DODGE_TIME, 0);
     }
 
     public int getCooldown(int slot) { return entityData.get(COOLDOWN[slot]); }
@@ -186,14 +194,24 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         return null;
     }
 
-    public int getInteriorId() { return interiorId; }
+    public int getDodges() { return entityData.get(DODGES); }
+    public int getDodgeTime() { return entityData.get(DODGE_TIME); }
 
-    /** Allocates this mech's pocket-dimension interior the first time somebody needs it. */
-    public int ensureInterior() {
-        if (interiorId == 0 && level() instanceof ServerLevel sl) {
-            interiorId = MechInteriors.get(sl.getServer()).allocate(this);
-        }
-        return interiorId;
+    /**
+     * Server side of a dodge (dir: 0 left, 1 right, 2 back, 3 forward). The pilot's client has already moved the mech;
+     * here a charge is spent and the mech becomes untouchable for a moment.
+     */
+    public void serverDodge(int dir) {
+        if (!(level() instanceof ServerLevel sl) || getDodges() <= 0 || isCarried() || !isAlive()) return;
+        entityData.set(DODGES, getDodges() - 1);
+        entityData.set(DODGE_TIME, DODGE_IFRAMES);
+        triggerAnim("attack", dir == 0 ? "dodge_left" : dir == 1 ? "dodge_right" : "dodge_back");
+        Vec3 side = TitanUtil.local(this, dir == 0 ? -spec.width() / TitanUtil.K / 2 : dir == 1 ? spec.width() / TitanUtil.K / 2 : 0, 30, dir >= 2 ? 6 : 0);
+        TitanUtil.particles(sl, ParticleTypes.FLAME, side, 40, 2, 4, 2, 0.15);
+        TitanUtil.particles(sl, ParticleTypes.LARGE_SMOKE, side, 30, 3, 5, 3, 0.08);
+        TitanUtil.particles(sl, ParticleTypes.CLOUD, position().add(0, 1, 0), 60, 8, 0.5, 8, 0.25);
+        playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, 30, 6f, 0.5f);
+        playAt(SoundEvents.PISTON_EXTEND, 10, 5f, 0.4f);
     }
 
     // ------------------------------------------------------------------ piloting
@@ -261,11 +279,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (!level().isClientSide) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.ironcolossi.mech_in_transit"), true);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (player.isSecondaryUseActive()) {                 // sneak + right-click: go inside
-            if (player instanceof ServerPlayer sp) Interiors.enter(sp, this);
-            return InteractionResult.sidedSuccess(level().isClientSide);
-        }
-        if (!isVehicle()) {
+        if (!isVehicle()) {                                  // climb into the cockpit in the head
             board(player);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -441,6 +455,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
 
     public Vec3 aimPoint() {
         LivingEntity lock = getLockTarget();
+        if (lock instanceof KaijuEntity k) return k.headPoint();          // locked: go for the weak point
         if (lock != null) return lock.getBoundingBox().getCenter();
         if (aim != null && aim.distanceToSqr(position()) < 600 * 600) return aim;
         return TitanUtil.local(this, 0, 30, -200);
@@ -645,7 +660,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (tickCount % 4 == 0 && isAlive() && !isCarried()) TitanUtil.crush(this, dx, dz);
             if (tickCount % 100 == 0) com.ironcolossi.world.MechDirectory.get(((ServerLevel) level()).getServer()).update(this);
             lastX = getX(); lastZ = getZ();
-            if (interiorId != 0 && tickCount % 40 == 0) MechInteriors.get(((ServerLevel) level()).getServer()).update(interiorId, this);
+            if (getDodgeTime() > 0) entityData.set(DODGE_TIME, getDodgeTime() - 1);
+            if (getDodges() < MAX_DODGES && ++dodgeRecharge >= DODGE_RECHARGE) {
+                dodgeRecharge = 0;
+                entityData.set(DODGES, getDodges() + 1);
+            }
             if (getLockTarget() == null && getLockId() >= 0) setLockId(-1);
             if (isBoosting() && tickCount % 3 == 0) {
                 ServerLevel sl = (ServerLevel) level();
@@ -653,6 +672,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 TitanUtil.particles(sl, ParticleTypes.SMOKE, TitanUtil.local(this, 0, 48, 16), 6, 3, 4, 2, 0.05);
             }
         } else {
+            if (dodgeTicks > 0 && isControlledByLocalInstance()) {      // keep the dodge going for a few ticks
+                dodgeTicks--;
+                setDeltaMovement(dodgeVel.x, getDeltaMovement().y, dodgeVel.z);
+            }
             clientTick();
         }
     }
@@ -731,10 +754,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     protected void tickDeath() {
         ++deathTime;
         if (!(level() instanceof ServerLevel sl)) return;
-        if (deathTime == 1) {
-            ejectPassengers();
-            if (interiorId != 0) Interiors.evict(sl.getServer(), interiorId, sl, groundInFront());
-        }
+        if (deathTime == 1) ejectPassengers();
         if (deathTime % 8 == 0 && deathTime < 50) {
             Vec3 p = TitanUtil.local(this, random.nextInt(30) - 15, 20 + random.nextInt(45), random.nextInt(14) - 7);
             TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, p, 1, 0, 0, 0, 0);
@@ -752,6 +772,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (source.getEntity() != null && hasPassenger(source.getEntity())) return false;
+        if (getDodgeTime() > 0 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {   // dodged it
+            if (level() instanceof ServerLevel sl) TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, position().add(0, 40, 0), 20, 6, 20, 6, 0.3);
+            return false;
+        }
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (!TitanUtil.isTitanDamage(source)) amount *= 0.3f;
             if (getFortified() > 0) amount *= 0.4f;
@@ -783,6 +807,15 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
 
     @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushable() { return false; }
+    /** Nothing shoves a mech around: walking into it, crowding it or being bumped never moves it. */
+    @Override public void push(Entity other) {
+        if (other instanceof MechEntity || other instanceof KaijuEntity || isPassengerOfSameVehicle(other) || other.noPhysics) return;
+        double dx = other.getX() - getX(), dz = other.getZ() - getZ(), d = Math.max(Math.abs(dx), Math.abs(dz));
+        if (d < 0.01 || other.isVehicle() || !other.isPushable()) return;
+        d = Math.sqrt(d);
+        other.push(dx / d * 0.05 / d, 0, dz / d * 0.05 / d);
+    }
+    @Override public void push(double x, double y, double z) {}
     /** Mechs wade through kaiju carcasses (and carve them with their weapons) rather than getting stuck on them. */
     @Override public boolean canCollideWith(Entity other) { return !(other instanceof CarcassPart) && super.canCollideWith(other); }
     @Override public boolean isPushedByFluid() { return false; }
@@ -800,7 +833,6 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putInt("Interior", interiorId);
         tag.putInt("Livery", getLivery());
         int[] lo = new int[SLOTS];
         for (int i = 0; i < SLOTS; i++) lo[i] = getWeapon(i).ordinal();
@@ -810,7 +842,6 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        interiorId = tag.getInt("Interior");
         setLivery(tag.getInt("Livery"));
         int[] lo = tag.getIntArray("Loadout");
         if (lo.length == SLOTS) for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], lo[i]);
@@ -824,11 +855,17 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         for (WeaponType w : WeaponType.values())
             attack.triggerableAnim(w.anim, RawAnimation.begin().thenPlay(anim(w.anim)));
         attack.triggerableAnim("jump", RawAnimation.begin().thenPlay(anim("jump")));
+        for (String d : new String[]{"dodge_left", "dodge_right", "dodge_back"})
+            attack.triggerableAnim(d, RawAnimation.begin().thenPlay(anim(d)));
         controllers.add(attack);
     }
 
     private PlayState mainAnim(AnimationState<MechEntity> state) {
         if (isDeadOrDying()) return state.setAndContinue(death);
+        if (isCarried()) {                                   // hanging from an airlift: limp, swaying, no walk cycle
+            state.getController().setAnimationSpeed(1.0);
+            return state.setAndContinue(hang);
+        }
         if (clientSpeed > 0.04 && onGround()) {
             if (isBoosting()) {
                 state.getController().setAnimationSpeed(Mth.clamp(clientSpeed * 0.8, 0.6, 2.0));

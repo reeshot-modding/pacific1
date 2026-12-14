@@ -67,8 +67,11 @@ public final class TitanCamera {
         setPosition(cam, pos);
     }
 
-    /** Where the centre of the screen points, so weapons hit what you aim at in third person too. */
+    /** Where the centre of the screen points, so weapons hit what you aim at in third person too. With a kaiju
+     *  near the crosshair (soft target) the shot is guided to its head, the weak point. */
     public static Vec3 crosshairTarget(Minecraft mc, MechEntity mech) {
+        var soft = TargetLock.soft(mc);
+        if (soft != null) return TargetLock.aimPoint(soft);
         Camera cam = mc.gameRenderer.getMainCamera();
         Vec3 from = cam.getPosition();
         Vector3f l = cam.getLookVector();

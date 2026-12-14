@@ -200,10 +200,66 @@ def _boxes(cubes_posed, cell=3.0, max_boxes=64):
         cell *= 1.15
 
 
+def _eval(channel, t):
+    """Value of a keyframe channel at time t (linear between keyframes; easing is ignored, close enough here)."""
+    if isinstance(channel, list):
+        return np.array(channel, float)
+    keys = sorted(channel, key=lambda k: float(k))
+    ts = [float(k) for k in keys]
+    vs = [np.array(channel[k]["vector"] if isinstance(channel[k], dict) else channel[k], float) for k in keys]
+    if t <= ts[0]: return vs[0]
+    if t >= ts[-1]: return vs[-1]
+    for i in range(len(ts) - 1):
+        if ts[i] <= t <= ts[i + 1]:
+            f = (t - ts[i]) / max(ts[i + 1] - ts[i], 1e-6)
+            return vs[i] + (vs[i + 1] - vs[i]) * f
+    return vs[-1]
+
+
+def _pose_at(death, t):
+    return {bn: (_eval(ch["rotation"], t) if "rotation" in ch else np.zeros(3),
+                 _eval(ch["position"], t) if "position" in ch else np.zeros(3)) for bn, ch in death["bones"].items()}
+
+
+def _body_points(bones, mats):
+    """Points through the volume of every sizeable cube (so the body, not a stray claw, decides where the ground is)."""
+    pts = []
+    for b in bones:
+        for c in b.get("cubes", []):
+            if c["size"][0] * c["size"][1] * c["size"][2] < 20:
+                continue
+            cr = _posed_corners(c, mats[b["name"]]).reshape(2, 2, 2, 3)
+            o = cr[0, 0, 0]
+            u = np.stack(np.meshgrid(*[np.linspace(0, 1, 3)] * 3, indexing="ij"), -1).reshape(-1, 3)
+            pts.append(o + u[:, :1] * (cr[1, 0, 0] - o) + u[:, 1:2] * (cr[0, 1, 0] - o) + u[:, 2:] * (cr[0, 0, 1] - o))
+    return np.concatenate(pts)
+
+
+def ground_death(name, geo, an):
+    """Make the death animation fall onto the ground instead of through it: sample the fall, measure how far the body
+    sinks, and add a root lift so it lands and finally rests on the surface (a few claws may dig in)."""
+    death = an["animations"][f"animation.{name}.death"]
+    length = float(death["animation_length"])
+    root = death["bones"].setdefault("root", {})
+    base = root.get("position")
+    keys = {}
+    for t in np.linspace(0, length, 13):
+        pose = _pose_at(death, t)
+        pts = _body_points(geo["bones"], _bone_matrices(geo["bones"], pose))
+        low = np.percentile(pts[:, 1], 3)
+        fallen = t >= length * 0.66
+        lift = -low if fallen else max(0.0, -low)          # once down, rest on the ground (lift or lower to it)
+        b = _eval(base, t) if base is not None else np.zeros(3)
+        keys[f"{t:.4g}" if t else "0.0"] = {"vector": [float(b[0]), float(b[1] + lift), float(b[2])], "easing": "linear"}
+    root["position"] = keys
+    return float(-np.percentile(_body_points(geo["bones"], _bone_matrices(geo["bones"], _pose_at(death, length)))[:, 1], 3))
+
+
 def finish(name, mass):
     geo = json.load(open(f"{ASSETS}/geo/entity/{name}.geo.json"))["minecraft:geometry"][0]
     apath = f"{ASSETS}/animations/entity/{name}.animation.json"
     an = json.load(open(apath))
+    ground_death(name, geo, an)
     death = an["animations"][f"animation.{name}.death"]
     pose, chans = {}, {}
     for bn, ch in death["bones"].items():

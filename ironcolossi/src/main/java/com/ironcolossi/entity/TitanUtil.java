@@ -90,6 +90,8 @@ public final class TitanUtil {
 
     /** Radial blast around a point: damage falls off with distance. */
     public static void shockwave(LivingEntity attacker, Vec3 c, double radius, double height, float damage, double knock, double lift) {
+        if (radius >= 12 && attacker.level() instanceof ServerLevel sl && isTitan(attacker))     // slams and stomps dent the ground
+            com.ironcolossi.world.Destruction.crater(sl, c.add(0, -1.5, 0), Math.min(7, radius * 0.18), attacker, 0.45f, false, false);
         AABB box = new AABB(c.x - radius, c.y - 4, c.z - radius, c.x + radius, c.y + height, c.z + radius);
         for (LivingEntity t : attacker.level().getEntitiesOfClass(LivingEntity.class, box,
                 t -> t.isAlive() && !isFriendly(attacker, t))) {
@@ -133,14 +135,17 @@ public final class TitanUtil {
         int minY = Mth.floor(bb.minY) + 1;
         int maxY = Math.min(Mth.floor(bb.minY) + 48, Mth.floor(bb.maxY));
         int broken = 0;
+        Vec3 push = new Vec3(dx / len, 0, dz / len);
         for (BlockPos p : BlockPos.betweenClosed(Mth.floor(ahead.minX), minY, Mth.floor(ahead.minZ),
                 Mth.floor(ahead.maxX), maxY, Mth.floor(ahead.maxZ))) {
             BlockState s = sl.getBlockState(p);
             if (s.isAir() || !canCrush(sl, p, s)) continue;
-            if (broken < 8) sl.destroyBlock(p, false, e);
-            else sl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            com.ironcolossi.world.Destruction.crushed(sl, p.immutable(), s, push);
             if (++broken > 1500) break;
         }
+        // whatever is left of a building we just walked through may come down
+        if (broken > 0 && e.tickCount % 20 == 0)
+            com.ironcolossi.world.Destruction.queueCollapse(sl, BlockPos.containing(bb.getCenter().x + ux * 2, bb.minY + 8, bb.getCenter().z + uz * 2), 12);
     }
 
     private static boolean canCrush(Level level, BlockPos p, BlockState s) {

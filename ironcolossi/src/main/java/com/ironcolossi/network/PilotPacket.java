@@ -1,7 +1,6 @@
 package com.ironcolossi.network;
 
 import com.ironcolossi.entity.MechEntity;
-import com.ironcolossi.interior.Interiors;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -10,14 +9,17 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 /** Pilot controls that are not weapons: board, go inside, and the per-tick aim / lock / boost state. */
+/** Client -> server pilot actions: board, aim/lock/boost updates, open the cockpit menu, dodge. */
 public class PilotPacket {
-    public static final int BOARD = 0, AIM = 1, INTERIOR = 2;
+    public static final int BOARD = 0, AIM = 1, COCKPIT = 2, DODGE = 3;
     private final int action, lockId;
     private final boolean boost;
     private final double x, y, z;
 
     public static PilotPacket board() { return new PilotPacket(BOARD, Vec3.ZERO, -1, false); }
-    public static PilotPacket interior() { return new PilotPacket(INTERIOR, Vec3.ZERO, -1, false); }
+    public static PilotPacket cockpit() { return new PilotPacket(COCKPIT, Vec3.ZERO, -1, false); }
+    /** dir: 0 left, 1 right, 2 back, 3 forward. */
+    public static PilotPacket dodge(int dir) { return new PilotPacket(DODGE, Vec3.ZERO, dir, false); }
     public static PilotPacket aim(Vec3 at, int lockId, boolean boost) { return new PilotPacket(AIM, at, lockId, boost); }
 
     private PilotPacket(int action, Vec3 at, int lockId, boolean boost) {
@@ -37,24 +39,26 @@ public class PilotPacket {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ServerPlayer player = ctx.get().getSender();
         if (player == null) return;
+        MechEntity piloted = player.getVehicle() instanceof MechEntity m && m.getControllingPassenger() == player ? m : null;
         switch (action) {
             case BOARD -> {
-                if (Interiors.inInterior(player)) { Interiors.pilotFromInterior(player); return; }
                 if (player.getVehicle() != null) return;
                 MechEntity mech = MechEntity.nearestEmpty(player, 48);
                 if (mech != null) mech.board(player);
             }
-            case INTERIOR -> {
-                if (Interiors.inInterior(player)) { Interiors.exitOutside(player); return; }
-                if (player.getVehicle() instanceof MechEntity) { Interiors.cockpitToInterior(player); return; }
-                MechEntity mech = MechEntity.nearest(player, 48);
-                if (mech != null) Interiors.enter(player, mech);
+            case COCKPIT -> {
+                if (piloted == null) return;
+                int[] slots = new int[MechEntity.SLOTS];
+                for (int i = 0; i < slots.length; i++) slots[i] = piloted.getWeapon(i).ordinal();
+                ModNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
+                        new LoadoutPacket(slots, piloted.getSpec().displayName(), piloted.getLivery()));
             }
+            case DODGE -> { if (piloted != null) piloted.serverDodge(lockId); }
             case AIM -> {
-                if (player.getVehicle() instanceof MechEntity mech && mech.getControllingPassenger() == player) {
-                    if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) mech.setAim(new Vec3(x, y, z));
-                    mech.setLockId(lockId);
-                    mech.setBoosting(boost);
+                if (piloted != null) {
+                    if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) piloted.setAim(new Vec3(x, y, z));
+                    piloted.setLockId(lockId);
+                    piloted.setBoosting(boost);
                 }
             }
             default -> {}

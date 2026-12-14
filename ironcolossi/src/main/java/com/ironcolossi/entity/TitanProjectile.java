@@ -87,6 +87,9 @@ public class TitanProjectile extends AbstractHurtingProjectile {
             if (++life > maxLife) { detonate(position()); discard(); return; }
             if (getKind() == Kind.MISSILE && life > 6) steer();
         } else {
+            if (tickCount == 1 && getKind() != Kind.ACID && getKind() != Kind.WEB) {
+                level().addAlwaysVisibleParticle(ParticleTypes.FLASH, getX(), getY(), getZ(), 0, 0, 0);
+            }
             spawnTrail();
         }
         // arcing projectiles fall (both sides, so the client path matches the server)
@@ -184,7 +187,9 @@ public class TitanProjectile extends AbstractHurtingProjectile {
         float mult = (float) multD;
         switch (getKind()) {
             case PLASMA -> {
-                sl.explode(this, at.x, at.y, at.z, 5f, Level.ExplosionInteraction.MOB);
+                sl.explode(this, at.x, at.y, at.z, 5f, Level.ExplosionInteraction.NONE);
+                com.ironcolossi.world.Destruction.crater(sl, at, 5.5, owner, 0.5f, true, false);
+                ring(sl, at, PLASMA_DUST, 9, 1.6);
                 blast(at, 9, 70 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, at, 3, 2, 2, 2, 0);
                 TitanUtil.particles(sl, PLASMA_DUST, at, 120, 5, 5, 5, 0.2);
@@ -193,7 +198,9 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 ModNetwork.shake(sl, at, 1.2f, 140);
             }
             case MISSILE -> {
-                sl.explode(this, at.x, at.y, at.z, 3f, Level.ExplosionInteraction.MOB);
+                sl.explode(this, at.x, at.y, at.z, 3f, Level.ExplosionInteraction.NONE);
+                com.ironcolossi.world.Destruction.crater(sl, at, 3.2, owner, 0.45f, true, true);
+                ring(sl, at, ParticleTypes.CLOUD, 5, 0.9);
                 blast(at, 5, 26 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
                 TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
@@ -210,13 +217,15 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 sl.playSound(null, at.x, at.y, at.z, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 6f, 0.5f);
             }
             case SHARD -> {
-                sl.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.MOB);
+                sl.explode(this, at.x, at.y, at.z, 2.0f, Level.ExplosionInteraction.NONE);
+                com.ironcolossi.world.Destruction.crater(sl, at, 2.2, owner, 0.4f, false, false);
                 blast(at, 5, 34 * mult, livingOwner);
                 TitanUtil.particles(sl, SHARD_DUST, at, 40, 2, 2, 2, 0.2);
                 sl.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 5f, 0.6f);
             }
             case FLAK -> {
-                sl.explode(this, at.x, at.y, at.z, 1.5f, Level.ExplosionInteraction.MOB);
+                sl.explode(this, at.x, at.y, at.z, 1.5f, Level.ExplosionInteraction.NONE);
+                com.ironcolossi.world.Destruction.crater(sl, at, 1.6, owner, 0.35f, true, false);
                 blast(at, 3.5, 14 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 2, 1, 1, 1, 0);
             }
@@ -227,7 +236,9 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 sl.playSound(null, at.x, at.y, at.z, SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 4f, 0.6f);
             }
             case MAGMA -> {
-                sl.explode(this, at.x, at.y, at.z, 3.5f, true, Level.ExplosionInteraction.MOB);
+                sl.explode(this, at.x, at.y, at.z, 3.5f, false, Level.ExplosionInteraction.NONE);
+                com.ironcolossi.world.Destruction.crater(sl, at, 4.5, owner, 0.5f, true, true);
+                ring(sl, at, MAGMA_DUST, 7, 1.2);
                 blast(at, 6, 40 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.LAVA, at, 40, 3, 2, 3, 0);
                 TitanUtil.particles(sl, MAGMA_DUST, at, 60, 4, 3, 4, 0.1);
@@ -249,6 +260,18 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 sl.playSound(null, at.x, at.y, at.z, SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 5f, 0.6f);
             }
         }
+    }
+
+    /** An expanding ring of particles along the ground: the impact's shockwave. */
+    private static void ring(ServerLevel sl, Vec3 at, ParticleOptions p, double r, double speed) {
+        for (int i = 0; i < 40; i++) {
+            double a = i / 40.0 * Math.PI * 2;
+            for (net.minecraft.server.level.ServerPlayer pl : sl.players())
+                if (pl.distanceToSqr(at) < 300 * 300)
+                    sl.sendParticles(pl, p, true, at.x + Math.cos(a) * r * 0.2, at.y + 0.3, at.z + Math.sin(a) * r * 0.2, 0,
+                            Math.cos(a) * speed, 0.02, Math.sin(a) * speed, 1.0);
+        }
+        TitanUtil.particles(sl, ParticleTypes.FLASH, at, 1, 0, 0, 0, 0);
     }
 
     private void blast(Vec3 at, double r, float dmg, LivingEntity owner) {

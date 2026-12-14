@@ -1,8 +1,0 @@
-{
- "parent": "minecraft:block/orientable",
- "textures": {
-  "top": "ironcolossi:block/console_top",
-  "front": "ironcolossi:block/pilot_seat_front",
-  "side": "ironcolossi:block/console_side"
- }
-}

@@ -33,10 +33,10 @@ public class CommonEvents {
     @SubscribeEvent
     public static void serverTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
-        com.ironcolossi.interior.Interiors.tick(event.getServer());
         com.ironcolossi.world.HangarJobs.tick();
         KaijuBreaches.tick(event.getServer());
         com.ironcolossi.world.Airlifts.tick(event.getServer());
+        com.ironcolossi.world.Destruction.tick(event.getServer());
     }
 
     /** Titans (and their pilots) are not hurt by their own explosions. */

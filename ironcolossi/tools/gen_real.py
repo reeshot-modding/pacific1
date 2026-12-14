@@ -75,7 +75,7 @@ class Sculpt:
         self.by_name[bone]["cubes"].append(c)
         return c
 
-    def seg(self, bone, p0, p1, r, mat, overlap=None, flat=1.0, octa=True, spin=0.0):
+    def seg(self, bone, p0, p1, r, mat, overlap=None, flat=1.0, octa=True, spin=0.0, bands=2):
         """Prism from p0 to p1, half-width r (flat squashes the cross-section). octa adds a second box spun 45 degrees
         about the axis, giving an octagonal cross-section that reads round instead of square."""
         p0, p1 = np.array(p0, float), np.array(p1, float)
@@ -85,6 +85,18 @@ class Sculpt:
             return
         if overlap is None:
             overlap = min(r * 0.45, L * 0.3)
+        if octa and bands == 4:
+            # a true octagonal prism: the union of four bands (2r long, one octagon side wide) at 45 degree steps
+            side = 2 * r * math.tan(math.radians(22.5))
+            for k, sp in enumerate((spin, spin + 45.0, spin + 90.0, spin + 135.0)):
+                fl = flat if k % 2 == 0 else (1 + flat) / 2
+                c = {"origin": [p0[0] - r, p0[1] - overlap, p0[2] - side / 2 * fl], "size": [2 * r, L + 2 * overlap, max(0.2, side * fl)],
+                     "mat": mat, "pivot": [float(p0[0]), float(p0[1]), float(p0[2])], "rotation": orient(d, sp),
+                     "axis": (p0.tolist(), p1.tolist()), "dup": k > 0}
+                if all(abs(v) < 1e-4 for v in c["rotation"]):
+                    del c["rotation"], c["pivot"]
+                self.by_name[bone]["cubes"].append(c)
+            return
         spins = [spin, spin + 45.0] if octa else [spin]
         for k, sp in enumerate(spins):
             rr = r if k == 0 else r * 0.97
@@ -488,8 +500,10 @@ def _pack(cubes, D, max_w):
     return pos, th
 
 
-def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4, stages=None):
-    """stages: optional fn(mat, P, N, ao, col, glow, pal) -> list of RGBA arrays (one per extra texture variant),
+def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4, stages=None, shader=None):
+    """shader: optional fn(mat, P, N, U, V, FW, FH, CI, pal, ao) -> (rgb, glow); FW/FH are the face size in model px
+    and CI the cube index, so hard-surface skins can lay out panel lines and worn edges per face.
+    stages: optional fn(mat, P, N, ao, col, glow, pal) -> list of RGBA arrays (one per extra texture variant),
     written as <name>_carcass1.png ... at half resolution (used for the kaiju corpse decay stages)."""
     bones = sc.bones
     cubes = [c for b in bones for c in b["cubes"]]
@@ -525,14 +539,20 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4,
             P = fn(u, v, mn, mx)
             P = (P - piv) @ R.T + piv
             N = smooth_normals(c, P, np.tile(R @ nrm, (len(u), 1)))
-            b = batches.setdefault(c["mat"], {"P": [], "N": [], "U": [], "V": [], "X": [], "Y": []})
+            b = batches.setdefault(c["mat"], {"P": [], "N": [], "U": [], "V": [], "X": [], "Y": [], "FW": [], "FH": [], "CI": []})
             b["P"].append(P); b["N"].append(N); b["U"].append(u); b["V"].append(v)
+            fw_px, fh_px = face_extent(f, c["size"])
+            b["FW"].append(np.full(len(u), fw_px)); b["FH"].append(np.full(len(u), fh_px)); b["CI"].append(np.full(len(u), ci))
             b["X"].append(px + ii.ravel()); b["Y"].append(py + jj.ravel())
     variants = None
     for mat, b in batches.items():
         P = np.concatenate(b["P"]); N = np.concatenate(b["N"])
         ao = occ.ao(P, N)
-        col, gl = shade(mat, P, N, np.concatenate(b["U"]), np.concatenate(b["V"]), pal, ao)
+        if shader is not None:
+            col, gl = shader(mat, P, N, np.concatenate(b["U"]), np.concatenate(b["V"]), np.concatenate(b["FW"]),
+                             np.concatenate(b["FH"]), np.concatenate(b["CI"]), pal, ao)
+        else:
+            col, gl = shade(mat, P, N, np.concatenate(b["U"]), np.concatenate(b["V"]), pal, ao)
         X = np.concatenate(b["X"]); Y = np.concatenate(b["Y"])
         rgb[Y, X] = col
         glow[Y, X] = gl

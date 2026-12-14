@@ -109,6 +109,35 @@ def mech_anims(name, have):
         "right_arm": {"rotation": [(0, Z), (2.4, [10, 0, 6]), (3.0, [12, 0, 6])]}},
         hand("left", [(0, 0.3), (3.0, 0.0)]), hand("right", [(0, 0.3), (3.0, 0.0)])), have)
 
+    # hanging from airlift cables: limp arms and legs, a slow sway (no walking)
+    A["hang"] = anim(4.0, True, merge({
+        "torso": {"rotation": cyc(4, [[2, 0, 1.5], [3, 0, -1.5]])},
+        "head": {"rotation": cyc(4, [[8, -5, 0], [8, 5, 0]])},
+        "left_arm": {"rotation": cyc(4, [[6, 0, -9], [10, 0, -12]])}, "right_arm": {"rotation": cyc(4, [[10, 0, 12], [6, 0, 9]])},
+        "left_forearm": {"rotation": cyc(4, [[-14, 0, 0], [-18, 0, 0]])}, "right_forearm": {"rotation": cyc(4, [[-18, 0, 0], [-14, 0, 0]])},
+        "left_leg": {"rotation": cyc(4, [[8, 0, -3], [12, 0, -4]])}, "right_leg": {"rotation": cyc(4, [[12, 0, 4], [8, 0, 3]])},
+        "left_shin": {"rotation": cyc(4, [[16, 0, 0], [20, 0, 0]])}, "right_shin": {"rotation": cyc(4, [[20, 0, 0], [16, 0, 0]])},
+        "left_foot": {"rotation": cyc(4, [[22, 0, 0], [26, 0, 0]])}, "right_foot": {"rotation": cyc(4, [[26, 0, 0], [22, 0, 0]])},
+        "left_wing": {"rotation": cyc(4, [[0, -10, 0], [0, -14, 0]])}, "right_wing": {"rotation": cyc(4, [[0, 10, 0], [0, 14, 0]])}},
+        hand("left", cyc(4, [0.15])), hand("right", cyc(4, [0.15]))), have)
+    # dodges: a thruster-assisted side step or back step
+    def dodge(sgn_x, back):
+        P = lambda v: [(0, Z), (0.1, v), (0.38, [c * 0.6 for c in v]), (0.6, Z)]
+        if back:
+            body = {"torso": {"rotation": P([14, 0, 0])}, "hips": {"position": P([0, -2.5, 0])},
+                    "left_leg": {"rotation": P([28, 0, -4])}, "right_leg": {"rotation": P([-14, 0, 4])},
+                    "left_shin": {"rotation": P([30, 0, 0])}, "right_shin": {"rotation": P([20, 0, 0])},
+                    "left_arm": {"rotation": P([-25, 0, -15])}, "right_arm": {"rotation": P([-25, 0, 15])}}
+        else:
+            body = {"torso": {"rotation": P([0, 0, 13 * sgn_x])}, "hips": {"position": P([0, -2.5, 0]), "rotation": P([0, 0, 6 * sgn_x])},
+                    "left_leg": {"rotation": P([-18, 0, -14 if sgn_x > 0 else 20])}, "right_leg": {"rotation": P([-18, 0, 20 if sgn_x > 0 else -14])},
+                    "left_shin": {"rotation": P([34 if sgn_x > 0 else 12, 0, 0])}, "right_shin": {"rotation": P([12 if sgn_x > 0 else 34, 0, 0])},
+                    "left_arm": {"rotation": P([0, 0, -30 if sgn_x > 0 else -8])}, "right_arm": {"rotation": P([0, 0, 8 if sgn_x > 0 else 30])}}
+        return anim(0.6, False, merge(body, hand("left", [(0, 0.3), (0.1, 1), (0.6, 0.3)]), hand("right", [(0, 0.3), (0.1, 1), (0.6, 0.3)])), have)
+    A["dodge_left"] = dodge(1, False)
+    A["dodge_right"] = dodge(-1, False)
+    A["dodge_back"] = dodge(0, True)
+
     fistL = lambda t0, t1, end: hand("left", [(0, 0.3), (t0, 1), (t1, 1), (end, 0.3)])
     fistR = lambda t0, t1, end: hand("right", [(0, 0.3), (t0, 1), (t1, 1), (end, 0.3)])
     W = {
