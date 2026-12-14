@@ -4,7 +4,9 @@
 Run from the project root:  python3 tools/generate_assets.py   (needs numpy + pillow)
 
   gen_core.py    block-tile painter, face patterns, texture atlas builder
-  gen_models.py  detailed cube models for every mech and kaiju (all original designs)
+  gen_models.py  detailed block-style cube models for the mechs (all original designs)
+  gen_real.py    realistic kaiju pipeline: sculpting toolkit, per-texel 3D skin shader, GeckoLib-accurate preview
+  gen_kaiju_real.py  sculpted kaiju (all original designs)
   gen_anims.py   GeckoLib animations
 """
 import os
@@ -12,10 +14,11 @@ import numpy as np
 from PIL import Image
 
 from gen_core import ASSETS, build, hexc
-from gen_models import bastion_warden, ironroot_goliath, skylance, emberclad, gravemaw, cragback, skyreaver
+from gen_models import bastion_warden, ironroot_goliath, skylance, emberclad
 from gen_anims import mech_anims, gravemaw_anims, cragback_anims, skyreaver_anims
-from gen_models2 import tidewrath, magmaroth, broodmother, parasite
 from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, parasite_anims
+from gen_real import build_real
+import gen_kaiju_real as real
 
 DESC = {"visible_bounds_width": 90, "visible_bounds_height": 95, "visible_bounds_offset": [0, 40, 0]}
 
@@ -168,9 +171,11 @@ def drop_items():
 
 
 MECHS = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath, "skylance": skylance, "emberclad": emberclad}
-KAIJU = {"gravemaw": (gravemaw, gravemaw_anims), "cragback": (cragback, cragback_anims), "skyreaver": (skyreaver, skyreaver_anims),
-         "tidewrath": (tidewrath, tidewrath_anims), "magmaroth": (magmaroth, magmaroth_anims), "broodmother": (broodmother, broodmother_anims),
-         "parasite": (parasite, parasite_anims)}
+# Kaiju use the realistic sculpt + solid-texture pipeline (gen_real.py / gen_kaiju_real.py); mechs keep block style.
+KAIJU = {"gravemaw": (real.gravemaw, gravemaw_anims), "cragback": (real.cragback, cragback_anims),
+         "skyreaver": (real.skyreaver, skyreaver_anims), "tidewrath": (real.tidewrath, tidewrath_anims),
+         "magmaroth": (real.magmaroth, magmaroth_anims), "broodmother": (real.broodmother, broodmother_anims),
+         "parasite": (real.parasite, parasite_anims)}
 
 if __name__ == "__main__":
     for name, fn in MECHS.items():
@@ -179,8 +184,8 @@ if __name__ == "__main__":
         mech_anims(name, {b["name"] for b in bones})
         core_item(name, pal)
     for name, (fn, anims) in KAIJU.items():
-        bones, pal = fn()
-        build(name, bones, pal, DESC, tex_w=32 if name == "parasite" else 256)
+        sculpt, pal = fn()
+        bones = build_real(name, sculpt, pal)
         anims({b["name"] for b in bones})
     block_textures()
     other_items()

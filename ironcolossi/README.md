@@ -1,12 +1,15 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.4.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.5.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
 
 ## What's in it
 
-Everything is drawn as Minecraft-style block tiles, one 16x16 tile per model pixel. All titans are original designs.
-Each one has 130-190 parts: jointed fingers, pistons, layered armour, teeth and spines.
+All titans are original designs.
+
+- **Mechs** are built from Minecraft-style block tiles, one 16x16 tile per model pixel, with 130-190 parts each: jointed fingers, pistons and layered armour.
+- **Kaiju** (since v0.5) are sculpted in a realistic style. Limbs, necks and tails are tapered, angled prisms, and bodies are rounded masses. Horns, claws, teeth and spines curve. Each kaiju has 300-800 parts.
+- **Kaiju skins** are painted texel by texel from the model's real 3D surface. Scales, chitin plates, rock fractures, lava seams, membrane veins and countershading therefore flow continuously over the whole body instead of repeating as tiles. Soft shadows in the creases come from a voxelised copy of the model. Crystals, eyes, lures, egg sacs and lava seams glow in the dark.
 
 ### Mechs (about 80 blocks tall)
 Each mech is deployed with its own Core item. These are the default loadouts; you can change them inside the mech.
@@ -117,15 +120,18 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.4.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.5.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.
 
 ## Restyling and tweaking
 
-- `tools/generate_assets.py` builds every model, animation and texture. Edit the cube lists, colour palettes or keyframes, then run `python3 tools/generate_assets.py` (needs `pip install numpy pillow`).
-  It also writes front and side previews to `preview/`.
+- `tools/generate_assets.py` builds every model, animation and texture (needs `pip install numpy pillow`; takes about 90 seconds).
+  - Mechs are defined in `gen_models.py`.
+  - Kaiju are sculpted in `gen_kaiju_real.py` with the toolkit in `gen_real.py`: `tube`, `blob`, `spike`, `mirror`, and per-material skin shaders.
+  - Change a palette, a radius or a horn's curve, then run `python3 tools/generate_assets.py`.
+  - It also writes front, three-quarter and side previews to `preview/`.
 - Damage, speed and block-crushing settings are in `config/ironcolossi-common.toml` after the first launch.
 - Block crushing also respects the `mobGriefing` gamerule.
 
