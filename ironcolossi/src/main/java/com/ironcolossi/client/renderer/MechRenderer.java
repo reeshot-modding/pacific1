@@ -15,6 +15,7 @@ public class MechRenderer extends GeoEntityRenderer<MechEntity> {
         super(ctx, new MechModel());
         withScale(TitanUtil.SCALE);
         this.shadowRadius = 10f;
+        addRenderLayer(new MechDamageLayer(this));
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 

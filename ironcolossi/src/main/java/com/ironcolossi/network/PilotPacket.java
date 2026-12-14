@@ -8,32 +8,38 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Pilot controls that are not weapons: board, go inside, and the per-tick aim / lock / boost state. */
-/** Client -> server pilot actions: board, aim/lock/boost updates, open the cockpit menu, dodge. */
+/**
+ * Client -> server pilot actions: board, the per-tick aim / lock / boost / guard state, the cockpit menu, dodge,
+ * the melee combo (left click), and grab / throw (middle click).
+ */
 public class PilotPacket {
-    public static final int BOARD = 0, AIM = 1, COCKPIT = 2, DODGE = 3;
-    private final int action, lockId;
-    private final boolean boost;
+    public static final int BOARD = 0, AIM = 1, COCKPIT = 2, DODGE = 3, MELEE = 4, GRAB = 5;
+    public static final int FLAG_BOOST = 1, FLAG_BLOCK = 2;
+    private final int action, lockId, flags;
     private final double x, y, z;
 
-    public static PilotPacket board() { return new PilotPacket(BOARD, Vec3.ZERO, -1, false); }
-    public static PilotPacket cockpit() { return new PilotPacket(COCKPIT, Vec3.ZERO, -1, false); }
+    public static PilotPacket board() { return new PilotPacket(BOARD, Vec3.ZERO, -1, 0); }
+    public static PilotPacket cockpit() { return new PilotPacket(COCKPIT, Vec3.ZERO, -1, 0); }
+    public static PilotPacket melee() { return new PilotPacket(MELEE, Vec3.ZERO, -1, 0); }
+    public static PilotPacket grab() { return new PilotPacket(GRAB, Vec3.ZERO, -1, 0); }
     /** dir: 0 left, 1 right, 2 back, 3 forward. */
-    public static PilotPacket dodge(int dir) { return new PilotPacket(DODGE, Vec3.ZERO, dir, false); }
-    public static PilotPacket aim(Vec3 at, int lockId, boolean boost) { return new PilotPacket(AIM, at, lockId, boost); }
+    public static PilotPacket dodge(int dir) { return new PilotPacket(DODGE, Vec3.ZERO, dir, 0); }
+    public static PilotPacket aim(Vec3 at, int lockId, boolean boost, boolean block) {
+        return new PilotPacket(AIM, at, lockId, (boost ? FLAG_BOOST : 0) | (block ? FLAG_BLOCK : 0));
+    }
 
-    private PilotPacket(int action, Vec3 at, int lockId, boolean boost) {
-        this.action = action; this.x = at.x; this.y = at.y; this.z = at.z; this.lockId = lockId; this.boost = boost;
+    private PilotPacket(int action, Vec3 at, int lockId, int flags) {
+        this.action = action; this.x = at.x; this.y = at.y; this.z = at.z; this.lockId = lockId; this.flags = flags;
     }
 
     public PilotPacket(FriendlyByteBuf buf) {
         action = buf.readByte(); x = buf.readDouble(); y = buf.readDouble(); z = buf.readDouble();
-        lockId = buf.readVarInt() - 1; boost = buf.readBoolean();
+        lockId = buf.readVarInt() - 1; flags = buf.readByte();
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeByte(action); buf.writeDouble(x); buf.writeDouble(y); buf.writeDouble(z);
-        buf.writeVarInt(lockId + 1); buf.writeBoolean(boost);
+        buf.writeVarInt(lockId + 1); buf.writeByte(flags);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -54,11 +60,14 @@ public class PilotPacket {
                         new LoadoutPacket(slots, piloted.getSpec().displayName(), piloted.getLivery()));
             }
             case DODGE -> { if (piloted != null) piloted.serverDodge(lockId); }
+            case MELEE -> { if (piloted != null) piloted.serverMelee(); }
+            case GRAB -> { if (piloted != null) piloted.serverGrab(); }
             case AIM -> {
                 if (piloted != null) {
                     if (Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) piloted.setAim(new Vec3(x, y, z));
                     piloted.setLockId(lockId);
-                    piloted.setBoosting(boost);
+                    piloted.setBoosting((flags & FLAG_BOOST) != 0);
+                    piloted.setGuard((flags & FLAG_BLOCK) != 0);
                 }
             }
             default -> {}

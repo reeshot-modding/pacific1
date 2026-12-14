@@ -41,7 +41,8 @@ public final class DodgeInput {
 
     /** dir: 0 left, 1 right, 2 back, 3 forward. */
     public static void dodge(Minecraft mc, MechEntity mech, int dir) {
-        if (mech.getDodges() <= 0 || mech.dodgeTicks > 0 || mech.isCarried() || !mech.isAlive()) return;
+        if (mech.getDodges() <= 0 || mech.dodgeTicks > 0 || mech.isCarried() || !mech.isAlive() || mech.getPinned() > 0 || mech.getHeldId() >= 0) return;
+        FightFx.answered();
         float yaw = mech.getYRot() * Mth.DEG_TO_RAD;
         Vec3 fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         Vec3 left = new Vec3(Mth.cos(yaw), 0, Mth.sin(yaw));
@@ -51,6 +52,5 @@ public final class DodgeInput {
         mech.setDeltaMovement(d.scale(2.8).add(0, 0.4, 0));
         ModNetwork.CHANNEL.sendToServer(PilotPacket.dodge(dir));
         ClientShake.addFrom(null, mech.position(), 0.5f, 60);
-        mc.player.playSound(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.5f, 0.6f);
     }
 }

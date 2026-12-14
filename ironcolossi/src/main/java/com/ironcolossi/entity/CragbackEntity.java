@@ -54,6 +54,8 @@ public class CragbackEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "cragback"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "gore" -> 12; case "tail" -> 16; case "slam" -> 23; case "eruption" -> 30; case "volley" -> 14; case "roar" -> 20; default -> -1; }; }
+    @Override protected float roarPitch() { return 0.72f; }
     @Override public Vec3 headPoint() { return local(0, 34, -50); }
     @Override protected Vector3f ichorColor() { return new Vector3f(0.24f, 1f, 0.88f); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.BLUE; }
@@ -212,8 +214,5 @@ public class CragbackEntity extends KaijuEntity {
         return false;
     }
 
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.RAVAGER_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.IRON_GOLEM_DAMAGE; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.RAVAGER_DEATH; }
     @Override public float getVoicePitch() { return 0.25f; }
 }

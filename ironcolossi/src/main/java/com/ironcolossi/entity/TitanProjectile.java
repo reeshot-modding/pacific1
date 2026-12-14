@@ -194,7 +194,8 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, at, 3, 2, 2, 2, 0);
                 TitanUtil.particles(sl, PLASMA_DUST, at, 120, 5, 5, 5, 0.2);
                 TitanUtil.particles(sl, ParticleTypes.END_ROD, at, 80, 1, 1, 1, 0.6);
-                sl.playSound(null, at.x, at.y, at.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 8f, 0.7f);
+                sl.playSound(null, at.x, at.y, at.z, com.ironcolossi.registry.ModSounds.EXPLOSION.get(), SoundSource.HOSTILE, 9f, 0.85f);
+                sl.playSound(null, at.x, at.y, at.z, com.ironcolossi.registry.ModSounds.PLASMA_FIRE.get(), SoundSource.HOSTILE, 5f, 0.6f);
                 ModNetwork.shake(sl, at, 1.2f, 140);
             }
             case MISSILE -> {
@@ -204,6 +205,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 blast(at, 5, 26 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 6, 2, 2, 2, 0);
                 TitanUtil.particles(sl, ParticleTypes.FLAME, at, 30, 1.5, 1.5, 1.5, 0.15);
+                sl.playSound(null, at.x, at.y, at.z, com.ironcolossi.registry.ModSounds.EXPLOSION.get(), SoundSource.HOSTILE, 6f, 1.15f + random.nextFloat() * 0.2f);
                 ModNetwork.shake(sl, at, 0.4f, 80);
             }
             case WEB -> {
@@ -228,6 +230,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 com.ironcolossi.world.Destruction.crater(sl, at, 1.6, owner, 0.35f, true, false);
                 blast(at, 3.5, 14 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 2, 1, 1, 1, 0);
+                sl.playSound(null, at.x, at.y, at.z, com.ironcolossi.registry.ModSounds.FLAK_FIRE.get(), SoundSource.HOSTILE, 4f, 1.2f + random.nextFloat() * 0.2f);
             }
             case BEAM -> {
                 blast(at, 3, 24 * mult, livingOwner);
@@ -242,6 +245,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
                 blast(at, 6, 40 * mult, livingOwner);
                 TitanUtil.particles(sl, ParticleTypes.LAVA, at, 40, 3, 2, 3, 0);
                 TitanUtil.particles(sl, MAGMA_DUST, at, 60, 4, 3, 4, 0.1);
+                sl.playSound(null, at.x, at.y, at.z, com.ironcolossi.registry.ModSounds.EXPLOSION.get(), SoundSource.HOSTILE, 7f, 1.0f);
                 ModNetwork.shake(sl, at, 0.6f, 90);
             }
             case ACID -> {

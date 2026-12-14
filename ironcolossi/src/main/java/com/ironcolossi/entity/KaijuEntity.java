@@ -1,6 +1,8 @@
 package com.ironcolossi.entity;
 
+import com.ironcolossi.Config;
 import com.ironcolossi.network.ModNetwork;
+import com.ironcolossi.registry.ModSounds;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -58,6 +60,10 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     /** 0 = normal, 1 = running / charging, 2 = special (diving etc.) */
     private static final EntityDataAccessor<Integer> MODE = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> ENRAGED = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Entity id of the mech holding this kaiju up, or -1; FLAIL is set while held or flying from a throw (struggle animation). */
+    private static final EntityDataAccessor<Integer> HELD_BY = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> FLAIL = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> STUNNED = SynchedEntityData.defineId(KaijuEntity.class, EntityDataSerializers.BOOLEAN);
     private static final UUID ENRAGE_SPEED = UUID.fromString("5b8e3c9a-1f2d-4c8e-9a1b-7e6d5c4b3a21");
 
     protected record Attack(String name, int duration, int cooldown) {}
@@ -69,6 +75,11 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     private final Map<String, Integer> cooldowns = new HashMap<>();
     private Vec3 wanderTarget;
     private double lastX, lastZ;
+
+    private int staggerTicks, lastFlinch = -100;
+    private int thrownBy = -1, thrownTicks;
+    private boolean thrownAirborne;
+    protected int grappleMech = -1, grappleTicks;
 
     public double clientSpeed;
     private double stepAccum;
@@ -112,7 +123,166 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         entityData.define(EMERGING, 0);
         entityData.define(MODE, 0);
         entityData.define(ENRAGED, false);
+        entityData.define(HELD_BY, -1);
+        entityData.define(FLAIL, false);
+        entityData.define(STUNNED, false);
     }
+
+    // ------------------------------------------------------------------ v0.9: held, thrown, staggered, grappling
+    public int getHeldBy() { return entityData.get(HELD_BY); }
+    public boolean isHeld() { return getHeldBy() >= 0; }
+    public boolean isFlailing() { return entityData.get(FLAIL); }
+    public boolean isStaggered() { return level().isClientSide ? entityData.get(STUNNED) : staggerTicks > 0; }
+    /** Flying kaiju keep themselves aloft; everyone else falls when let go. */
+    protected boolean flies() { return false; }
+
+    public boolean canBeGrabbed() {
+        return isAlive() && !isDeadOrDying() && getEmerging() <= 0 && !isHeld() && thrownBy < 0 && !isFlailing();
+    }
+
+    private void interrupt() {
+        if (currentAttack != null) { String a = currentAttack; currentAttack = null; onAttackEnd(a); }
+    }
+
+    public void setHeldBy(MechEntity m) {
+        entityData.set(HELD_BY, m == null ? -1 : m.getId());
+        entityData.set(FLAIL, m != null);
+        if (m != null) {
+            interrupt();
+            if (grappleMech >= 0) releaseGrapple();
+            staggerTicks = 0;
+            setNoGravity(true);
+            setDeltaMovement(Vec3.ZERO);
+            playAt(ModSounds.KAIJU_PAIN.get(), 8f, roarPitch());
+        } else {
+            setNoGravity(flies());
+            fallDistance = 0;
+        }
+    }
+
+    /** A blow that rocks it back: the current attack is cancelled and it can't act for a moment. */
+    public void stagger(int ticks) {
+        if (!isAlive() || isDeadOrDying() || isHeld() || level().isClientSide) return;
+        interrupt();
+        if (grappleMech >= 0) { grappleMech = -1; }
+        boolean fresh = staggerTicks <= 0;
+        staggerTicks = Math.max(staggerTicks, ticks);
+        entityData.set(STUNNED, true);
+        if (fresh || ticks >= 70) triggerAnim("attack", ticks >= 70 ? "knockdown" : "stagger");
+        playAt(ModSounds.KAIJU_PAIN.get(), 8f, roarPitch() * (0.9f + random.nextFloat() * 0.2f));
+        if (level() instanceof ServerLevel sl)
+            TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 3f), local(0, 40, -10), 60, 6, 10, 6, 0.4);
+    }
+
+    /** A light hit: a quick recoil if it isn't busy attacking (big attacks have super armour). */
+    public void flinch() {
+        if (!isAlive() || isHeld() || currentAttack != null || staggerTicks > 0 || tickCount - lastFlinch < 16 || level().isClientSide) return;
+        lastFlinch = tickCount;
+        triggerAnim("attack", "flinch");
+    }
+
+    /** Held too long: it wrenches free and rakes the mech. */
+    public void breakHold(MechEntity m) {
+        triggerAnim("attack", "flinch");
+        playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch());
+        m.hurt(damageSources().mobAttack(this), dmg(30));
+        if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, position(), 0.9f, 120);
+    }
+
+    /** Thrown by a mech: tumbles through the air and hits the ground hard. */
+    public void thrownBy(MechEntity m, Vec3 velocity) {
+        thrownBy = m.getId();
+        thrownTicks = 0;
+        thrownAirborne = false;
+        entityData.set(FLAIL, true);
+        setNoGravity(false);
+        setDeltaMovement(velocity);
+        hasImpulse = true;
+        hurtMarked = true;
+        playAt(ModSounds.KAIJU_PAIN.get(), 9f, roarPitch() * 0.85f);
+    }
+
+    /** Smashed straight down into the ground by a mech. */
+    public void slammedBy(MechEntity m) {
+        groundImpact(m, 160, 9);
+    }
+
+    private void groundImpact(Entity by, float damage, double crater) {
+        thrownBy = -1;
+        entityData.set(FLAIL, false);
+        if (!(level() instanceof ServerLevel sl)) return;
+        Vec3 c = position();
+        com.ironcolossi.world.Destruction.crater(sl, c.add(0, -1.5, 0), crater, by, 0.6f, false, false);
+        for (int i = 0; i < 4; i++) TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, c.add(random.nextGaussian() * 8, 2, random.nextGaussian() * 8), 1, 0, 0, 0, 0);
+        TitanUtil.particles(sl, ParticleTypes.CLOUD, c, 160, getBbWidth() / 2, 2, getBbWidth() / 2, 0.3);
+        level().playSound(null, c.x, c.y, c.z, ModSounds.KAIJU_SLAM.get(), SoundSource.HOSTILE, 10f, 0.9f);
+        level().playSound(null, c.x, c.y, c.z, ModSounds.EXPLOSION.get(), SoundSource.HOSTILE, 8f, 0.7f);
+        ModNetwork.shake(sl, c, 2.0f, 200);
+        float dmg = (float) (damage * Config.MECH_DAMAGE_MULTIPLIER.get());
+        hurt(by instanceof LivingEntity le ? damageSources().mobAttack(le) : damageSources().generic(), dmg);
+        if (isAlive()) stagger(80);
+    }
+
+    /** Attacks that seize the mech instead of just hitting it (override per kaiju). */
+    protected boolean isGrappleAttack(String name) { return false; }
+
+    protected boolean startGrapple(MechEntity m) {
+        if (!Config.KAIJU_GRAPPLES.get() || !m.pin(this, 110)) return false;
+        grappleMech = m.getId();
+        grappleTicks = 0;
+        interrupt();
+        triggerAnim("attack", "grapple");
+        playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch() * 0.9f);
+        return true;
+    }
+
+    private void tickGrapple() {
+        Entity e = level().getEntity(grappleMech);
+        if (!(e instanceof MechEntity m) || !m.isAlive() || m.getPinned() <= 0) { releaseGrapple(); return; }
+        turnToward(m.getX(), m.getZ(), 3f);
+        if (++grappleTicks % 15 == 0) {
+            m.hurt(damageSources().mobAttack(this), dmg(22));
+            if (level() instanceof ServerLevel sl) {
+                Vec3 c = m.position().add(0, 45, 0);
+                TitanUtil.particles(sl, ParticleTypes.CRIT, c, 40, 6, 10, 6, 0.6);
+                TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, c, 30, 6, 10, 6, 0.6);
+                ModNetwork.shake(sl, c, 0.7f, 100);
+            }
+            if (random.nextInt(2) == 0) playAt(ModSounds.KAIJU_SNARL.get(), 8f, roarPitch());
+        }
+    }
+
+    /** Called by the pinned mech: it broke out (the kaiju reels) or the hold ran its course. */
+    public void endGrapple(boolean brokenOut) {
+        grappleMech = -1;
+        if (brokenOut) stagger(60);
+        else triggerAnim("attack", "flinch");
+    }
+
+    private void releaseGrapple() {
+        grappleMech = -1;
+        triggerAnim("attack", "flinch");
+    }
+
+    /** Tick (from the start of an attack) on which its first blow lands; -1 for attacks with nothing to dodge. */
+    protected int impactTick(String name) { return -1; }
+
+    /** Attacks that fire something across the gap (the warning allows for the flight time). */
+    protected boolean isProjectileAttack(String name) {
+        return switch (name) { case "spit", "volley", "web" -> true; default -> false; };
+    }
+
+    /** Suggested answer shown to the pilot: 0 dodge left, 1 dodge right, 2 dodge back, 3 guard. */
+    protected int dodgeHint(String name) {
+        return switch (name) {
+            case "roar", "gale", "pulse", "wave" -> 3;
+            case "bite", "smash", "slam", "geyser", "coil", "pincer", "leap", "eruption" -> 2;
+            default -> random.nextInt(2);
+        };
+    }
+
+    /** Pitch of this kaiju's voice (all kaiju share the synthesised roars, pitched per species). */
+    protected float roarPitch() { return 1.0f; }
 
     public int getEmerging() { return entityData.get(EMERGING); }
     public void setEmerging(int t) { entityData.set(EMERGING, t); }
@@ -140,6 +310,15 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         cooldowns.replaceAll((k, v) -> Math.max(0, v - (isEnraged() ? 2 : 1)));
         if (!isEnraged() && getHealth() < getMaxHealth() * 0.4f && isAlive()) enrage();
         if (getEmerging() > 0) { tickEmerge(); return; }
+        if (isHeld() || thrownBy >= 0) return;               // dangling from a mech's hands or flying through the air
+        if (staggerTicks > 0) {
+            if (--staggerTicks == 0) {
+                entityData.set(STUNNED, false);
+                if (flies()) setNoGravity(true);
+            }
+            return;
+        }
+        if (grappleMech >= 0) { tickGrapple(); return; }
 
         LivingEntity target = getTarget();
         if (target != null && target.getVehicle() instanceof MechEntity mech) { setTarget(mech); target = mech; }
@@ -149,6 +328,9 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             int t = ++attackTick;
             String name = currentAttack;
             attackTick(name, t, target);
+            if (currentAttack == null) return;              // interrupted from inside the attack
+            if (t == impactTick(name) && isGrappleAttack(name) && target instanceof MechEntity m && edgeDistance(m) < 20
+                    && Math.abs(angleTo(m.getX(), m.getZ())) < 50 && startGrapple(m)) return;
             Attack a = attack(name);
             if (a == null || t >= a.duration()) { currentAttack = null; onAttackEnd(name); }
             return;
@@ -186,7 +368,15 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         attackTick = 0;
         cooldowns.put(name, a.cooldown());
         triggerAnim("attack", name);
+        if (!name.equals("roar")) playAt(ModSounds.KAIJU_SNARL.get(), 7f, roarPitch() * (0.9f + random.nextFloat() * 0.2f));
         onAttackStart(name);
+        if (getTarget() instanceof MechEntity m && m.isVehicle() && distanceTo(m) < 180) {   // warn the pilot
+            int it = impactTick(name);
+            if (it > 0) {
+                if (isProjectileAttack(name)) it += (int) Math.min(40, Math.max(0, edgeDistance(m)) / 2.6);
+                m.telegraph(this, it, dodgeHint(name));
+            }
+        }
     }
 
     protected void onAttackStart(String name) {}
@@ -256,8 +446,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
 
     // ------------------------------------------------------------------ shared attack effects
     protected void roarSound() {
-        playAt(net.minecraft.sounds.SoundEvents.RAVAGER_ROAR, roarVolume(), 0.35f);
-        playAt(net.minecraft.sounds.SoundEvents.ENDER_DRAGON_GROWL, roarVolume(), 0.5f);
+        playAt(ModSounds.KAIJU_ROAR.get(), roarVolume(), roarPitch());
     }
 
     protected void playAt(SoundEvent s, float vol, float pitch) {
@@ -294,10 +483,23 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         super.tick();
         yBodyRot = getYRot();
         if (!level().isClientSide) {
+            if (isHeld() && !(level().getEntity(getHeldBy()) instanceof MechEntity m && m.isAlive() && m.getHeldId() == getId())) setHeldBy(null);
+            if (thrownBy >= 0) {
+                thrownTicks++;
+                if (!onGround()) thrownAirborne = true;
+                else if (thrownAirborne || thrownTicks > 12) groundImpact(level().getEntity(thrownBy), 140, 8);
+                if (thrownTicks > 120) groundImpact(level().getEntity(thrownBy), 140, 8);
+            }
             double dx = getX() - lastX, dz = getZ() - lastZ;
             if (tickCount % 4 == 0 && isAlive() && getEmerging() <= 0 && onGround()) TitanUtil.crush(this, dx, dz);
             lastX = getX(); lastZ = getZ();
         } else {
+            if (isHeld() && level().getEntity(getHeldBy()) instanceof MechEntity m) {     // follow the holder's hands smoothly
+                Vec3 p = m.holdPoint(this);
+                setPos(p.x, p.y, p.z);
+                setYRot(m.getYRot() + 180f);
+                yBodyRot = yHeadRot = getYRot();
+            }
             double moved = Math.hypot(getX() - xo, getZ() - zo);
             clientSpeed = clientSpeed * 0.7 + moved * 0.3;
             clientTick(moved);
@@ -309,7 +511,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             Vec3 p = position().add((random.nextDouble() - 0.5) * getBbWidth(), random.nextDouble() * getBbHeight(), (random.nextDouble() - 0.5) * getBbWidth());
             level().addAlwaysVisibleParticle(new DustParticleOptions(ichorColor(), 2.5f), p.x, p.y, p.z, 0, 0.05, 0);
         }
-        if (onGround() && !isDeadOrDying() && getEmerging() <= 0) {
+        if (onGround() && !isDeadOrDying() && getEmerging() <= 0 && !isFlailing()) {
             stepAccum += moved;
             if (stepAccum > (getMode() == 1 ? stride() * 0.7 : stride())) {
                 stepAccum = 0;
@@ -330,6 +532,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     protected void tickDeath() {
         ++deathTime;
         if (deathTime == 1) {
+            if (isHeld()) setHeldBy(null);
             deathYawFrom = getYRot();
             deathYawTo = KaijuCarcassEntity.snap(getYRot());
         }
@@ -344,12 +547,12 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (deathTime == 40) {
             ModNetwork.shake(sl, position(), 2.2f, 220);
             TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, local(-40, 10, 0), 4, 10, 4, 20, 0);
-            level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 10f, 0.4f);
+            level().playSound(null, getX(), getY(), getZ(), ModSounds.KAIJU_SLAM.get(), SoundSource.HOSTILE, 10f, 0.8f);
         }
         if (deathTime % 5 == 0) TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 20, 0), 20, 12, 12, 12, 0.05);
         if (deathTime >= 90 && !isRemoved()) {
             TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 6, 0), 120, 20, 4, 30, 0.05);
-            level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.ENDER_DRAGON_DEATH, SoundSource.HOSTILE, 6f, 0.6f);
+            level().playSound(null, getX(), getY(), getZ(), ModSounds.KAIJU_GROWL.get(), SoundSource.HOSTILE, 4f, roarPitch() * 0.6f);
             KaijuCarcassEntity.spawn(sl, this, deathYawTo);       // the body stays until someone clears it
             remove(RemovalReason.KILLED);
         }
@@ -421,7 +624,22 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(60, 20, 70); }
     @Override public int getAmbientSoundInterval() { return 220; }
     @Override protected float getSoundVolume() { return 8f; }
-    @Override public float getVoicePitch() { return 0.35f; }
+    @Override public float getVoicePitch() { return roarPitch() * (0.92f + random.nextFloat() * 0.16f); }
+    @Override protected SoundEvent getAmbientSound() { return ModSounds.KAIJU_GROWL.get(); }
+    @Override protected SoundEvent getHurtSound(DamageSource s) { return ModSounds.KAIJU_PAIN.get(); }
+    @Override protected SoundEvent getDeathSound() { return ModSounds.KAIJU_DEATH.get(); }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (isHeld()) { setDeltaMovement(Vec3.ZERO); return; }
+        super.travel(input);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        if (isHeld()) return;                                // placed from the holder's hands on this side
+        super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
+    }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
@@ -446,9 +664,15 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         RawAnimation run = RawAnimation.begin().thenLoop(anim("run"));
         RawAnimation emerge = RawAnimation.begin().thenPlay(anim("emerge"));
         RawAnimation death = RawAnimation.begin().thenPlayAndHold(anim("death"));
-        controllers.add(new AnimationController<>(this, "main", 6, state -> mainAnim(state, idle, walk, run, emerge, death)));
+        RawAnimation held = RawAnimation.begin().thenLoop(anim("held"));
+        controllers.add(new AnimationController<>(this, "main", 6, state -> {
+            if (isFlailing() && !isDeadOrDying()) { state.getController().setAnimationSpeed(1.0); return state.setAndContinue(held); }
+            return mainAnim(state, idle, walk, run, emerge, death);
+        }));
         AnimationController<KaijuEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
         for (Attack a : attacks()) attack.triggerableAnim(a.name(), RawAnimation.begin().thenPlay(anim(a.name())));
+        for (String r : new String[]{"flinch", "stagger", "knockdown"}) attack.triggerableAnim(r, RawAnimation.begin().thenPlay(anim(r)));
+        attack.triggerableAnim("grapple", RawAnimation.begin().thenLoop(anim("grapple")));
         controllers.add(attack);
     }
 

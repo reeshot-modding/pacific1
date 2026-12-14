@@ -15,6 +15,8 @@ public class Config {
     public static final ForgeConfigSpec.BooleanValue BREACHES;
     public static final ForgeConfigSpec.DoubleValue BREACH_CHANCE;
     public static final ForgeConfigSpec.IntValue BREACH_GRACE_DAYS;
+    public static final ForgeConfigSpec.BooleanValue QUICK_TIME_EVENTS;
+    public static final ForgeConfigSpec.BooleanValue KAIJU_GRAPPLES;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -23,10 +25,14 @@ public class Config {
                 "Also requires the mobGriefing gamerule.").define("crushBlocks", true);
         MECH_DAMAGE_MULTIPLIER = b.comment("Multiplier for all mech weapon damage.")
                 .defineInRange("mechDamageMultiplier", 1.0, 0.0, 100.0);
-        MONSTER_DAMAGE_MULTIPLIER = b.comment("Multiplier for all Gravemaw attack damage.")
+        MONSTER_DAMAGE_MULTIPLIER = b.comment("Multiplier for all kaiju attack damage.")
                 .defineInRange("monsterDamageMultiplier", 1.0, 0.0, 100.0);
         MECH_SPEED_MULTIPLIER = b.comment("Multiplier for every mech's walking speed.")
                 .defineInRange("mechSpeedMultiplier", 1.0, 0.1, 5.0);
+        b.pop();
+        b.push("combat");
+        QUICK_TIME_EVENTS = b.comment("Show a dodge / block prompt when a kaiju winds up an attack on your mech.").define("quickTimeEvents", true);
+        KAIJU_GRAPPLES = b.comment("Some kaiju attacks can pin a mech; the pilot mashes attack to break free.").define("kaijuGrapples", true);
         b.pop();
         b.push("destruction");
         DEBRIS = b.comment("Destroyed blocks fly off as tumbling debris (some settle as rubble).").define("debris", true);

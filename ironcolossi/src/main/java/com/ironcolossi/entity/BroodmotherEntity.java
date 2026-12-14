@@ -43,6 +43,9 @@ public class BroodmotherEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "broodmother"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "pincer" -> 12; case "web" -> 12; case "leap" -> 18; case "roar" -> 18; default -> -1; }; }
+    @Override protected float roarPitch() { return 1.45f; }
+    @Override protected boolean isGrappleAttack(String n) { return n.equals("pincer"); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.PINK; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
     @Override protected double footX() { return 36; }
@@ -145,8 +148,5 @@ public class BroodmotherEntity extends KaijuEntity {
         }
     }
 
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.SPIDER_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.SPIDER_HURT; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.SPIDER_DEATH; }
     @Override public float getVoicePitch() { return 0.25f; }
 }

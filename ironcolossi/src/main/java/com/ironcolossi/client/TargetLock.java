@@ -86,7 +86,7 @@ public final class TargetLock {
     }
 
     private static void play(Minecraft mc, float pitch) {
-        if (mc.player != null) mc.player.playSound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.7f, pitch);
+        if (mc.player != null) mc.player.playSound(com.ironcolossi.registry.ModSounds.UI_LOCK.get(), 0.7f, pitch * 0.6f);
     }
 
     public static void tick(Minecraft mc, MechEntity mech) {

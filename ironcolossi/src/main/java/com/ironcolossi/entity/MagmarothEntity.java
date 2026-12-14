@@ -44,6 +44,8 @@ public class MagmarothEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "magmaroth"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "punch" -> 11; case "smash" -> 17; case "breath" -> 14; case "wave" -> 18; case "eruption" -> 16; case "roar" -> 20; default -> -1; }; }
+    @Override protected float roarPitch() { return 0.65f; }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.RED; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
     @Override protected double footX() { return 11; }
@@ -187,8 +189,5 @@ public class MagmarothEntity extends KaijuEntity {
 
     @Override public boolean fireImmune() { return true; }
     @Override public boolean isInvulnerableTo(DamageSource s) { return s.is(DamageTypes.LAVA) || s.is(DamageTypes.IN_FIRE) || s.is(DamageTypes.ON_FIRE) || super.isInvulnerableTo(s); }
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.BLAZE_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.RAVAGER_HURT; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.RAVAGER_DEATH; }
     @Override public float getVoicePitch() { return 0.3f; }
 }

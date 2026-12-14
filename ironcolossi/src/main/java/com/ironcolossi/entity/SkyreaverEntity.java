@@ -58,6 +58,9 @@ public class SkyreaverEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "skyreaver"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "dive" -> 28; case "gale" -> 16; case "breath" -> 14; case "rake" -> 12; case "roar" -> 16; default -> -1; }; }
+    @Override protected float roarPitch() { return 1.3f; }
+    @Override protected boolean flies() { return true; }
     @Override public Vec3 headPoint() { return local(0, 70, -38); }
     @Override protected Vector3f ichorColor() { return new Vector3f(0.37f, 0.84f, 1f); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.PURPLE; }
@@ -67,6 +70,7 @@ public class SkyreaverEntity extends KaijuEntity {
     // ------------------------------------------------------------------ flight
     @Override
     public void travel(Vec3 input) {
+        if (isHeld()) { setDeltaMovement(Vec3.ZERO); return; }
         if (isNoGravity()) {
             move(MoverType.SELF, getDeltaMovement());
             setDeltaMovement(getDeltaMovement().scale(0.9));
@@ -285,8 +289,5 @@ public class SkyreaverEntity extends KaijuEntity {
     }
 
     @Override public boolean onClimbable() { return false; }
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.PHANTOM_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.PHANTOM_HURT; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.ENDER_DRAGON_DEATH; }
     @Override public float getVoicePitch() { return 0.3f; }
 }

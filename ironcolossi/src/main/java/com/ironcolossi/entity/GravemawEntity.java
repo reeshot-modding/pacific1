@@ -43,6 +43,9 @@ public class GravemawEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "gravemaw"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "claw" -> 12; case "bite" -> 10; case "tail" -> 14; case "spit" -> 15; case "roar" -> 20; default -> -1; }; }
+    @Override protected float roarPitch() { return 0.9f; }
+    @Override protected boolean isGrappleAttack(String n) { return n.equals("bite"); }
     @Override public Vec3 headPoint() { return local(0, 62, -32); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.GREEN; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
@@ -143,7 +146,4 @@ public class GravemawEntity extends KaijuEntity {
         return false;
     }
 
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.RAVAGER_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.RAVAGER_HURT; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.RAVAGER_DEATH; }
 }

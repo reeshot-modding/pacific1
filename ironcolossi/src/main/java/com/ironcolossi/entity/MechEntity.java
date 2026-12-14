@@ -2,7 +2,9 @@ package com.ironcolossi.entity;
 
 import com.ironcolossi.Config;
 import com.ironcolossi.client.ClientShake;
+import com.ironcolossi.network.FightPacket;
 import com.ironcolossi.network.ModNetwork;
+import com.ironcolossi.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -91,6 +93,33 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private static final EntityDataAccessor<Integer> DODGE_TIME = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     public static final int MAX_DODGES = 2, DODGE_RECHARGE = 70, DODGE_IFRAMES = 12;
     private int dodgeRecharge;
+    /** Guard up (right mouse held): hits from the front are mostly absorbed; raising it just before a blow parries. */
+    private static final EntityDataAccessor<Boolean> BLOCKING = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Entity id of the kaiju this mech is holding up, or -1. */
+    private static final EntityDataAccessor<Integer> HELD = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** Ticks left pinned in a kaiju's grip, and how far the pilot has got breaking free (0-100). */
+    private static final EntityDataAccessor<Integer> PINNED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> MASH = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** Ticks left on the counter window opened by a perfect dodge, a parry or breaking free (next blow hits harder). */
+    private static final EntityDataAccessor<Integer> COUNTER = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** How close the held kaiju is to wriggling free (0-100). */
+    private static final EntityDataAccessor<Integer> STRAIN = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    public static final int PARRY_WINDOW = 7, PERFECT_WINDOW = 9, COUNTER_TICKS = 100, GRAB_COOLDOWN = 160;
+    /** Melee combo: left jab, right cross, rising uppercut. Lengths and impact ticks per step. */
+    private static final int[] COMBO_LEN = {0, 14, 15, 24}, COMBO_HIT = {0, 7, 7, 13};
+    private int comboStep, comboTick, lastComboStep, comboEndTick = -100;
+    private boolean comboQueued;
+    private int blockStart = -100;
+    private int grabTick = -1, grabTarget = -1, grabCooldown, holdTicks, holdLimit = 70, holdAction, holdActionTick;
+    private int incomingKaiju = -1;
+    private long incomingImpact = Long.MIN_VALUE;
+    private int pinKaiju = -1, mashCount, mashNeeded = 12;
+    private int lastStage = -1;
+    /** Client side, while piloted here: boost ramp 0-1 (eases speed, camera and sound in and out), lock-out after running dry. */
+    public float boostRamp, boostRampO;
+    public boolean boostLocked, clientGuard;
+    public int guardOffTicks = 99;
+    private final RawAnimation blockAnim, blockEndAnim, holdAnim, pinnedAnim, limp;
     /** Client side, while this mech is piloted here: remaining dodge ticks and the dodge velocity. */
     public int dodgeTicks;
     public Vec3 dodgeVel = Vec3.ZERO;
@@ -124,6 +153,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         this.run = RawAnimation.begin().thenLoop(anim("run"));
         this.death = RawAnimation.begin().thenPlayAndHold(anim("death"));
         this.hang = RawAnimation.begin().thenLoop(anim("hang"));
+        this.blockAnim = RawAnimation.begin().thenLoop(anim("block"));
+        this.blockEndAnim = RawAnimation.begin().thenPlay(anim("block_end"));
+        this.holdAnim = RawAnimation.begin().thenLoop(anim("hold"));
+        this.pinnedAnim = RawAnimation.begin().thenLoop(anim("pinned"));
+        this.limp = RawAnimation.begin().thenLoop(anim("limp"));
         for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], spec.weapons().get(i).ordinal());
         setMaxUpStep(9f);
         setPersistenceRequired();
@@ -160,6 +194,12 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(CARRIED, false);
         entityData.define(DODGES, MAX_DODGES);
         entityData.define(DODGE_TIME, 0);
+        entityData.define(BLOCKING, false);
+        entityData.define(HELD, -1);
+        entityData.define(PINNED, 0);
+        entityData.define(MASH, 0);
+        entityData.define(COUNTER, 0);
+        entityData.define(STRAIN, 0);
     }
 
     public int getCooldown(int slot) { return entityData.get(COOLDOWN[slot]); }
@@ -180,7 +220,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public int getLivery() { return Math.floorMod(entityData.get(LIVERY), LIVERIES.length); }
     public void setLivery(int l) { entityData.set(LIVERY, Math.floorMod(l, LIVERIES.length)); }
     public boolean isBoosting() { return entityData.get(BOOSTING); }
-    public void setBoosting(boolean b) { entityData.set(BOOSTING, b); }
+    public void setBoosting(boolean b) {
+        if (b && !isBoosting() && !level().isClientSide) playAt(ModSounds.MECH_BOOST_START.get(), 40, 6f, 1.0f);
+        entityData.set(BOOSTING, b);
+    }
     public void setAim(Vec3 aim) { this.aim = aim; }
     public int getLockId() { return entityData.get(LOCK); }
     public void setLockId(int id) { entityData.set(LOCK, id); }
@@ -205,13 +248,387 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (!(level() instanceof ServerLevel sl) || getDodges() <= 0 || isCarried() || !isAlive()) return;
         entityData.set(DODGES, getDodges() - 1);
         entityData.set(DODGE_TIME, DODGE_IFRAMES);
+        entityData.set(BLOCKING, false);
+        comboStep = 0;
+        long dt = incomingImpact - level().getGameTime();
+        if (incomingKaiju >= 0 && dt >= -2 && dt <= PERFECT_WINDOW) {          // dodged right as the blow came in
+            incomingKaiju = -1;
+            entityData.set(DODGES, Math.min(MAX_DODGES, getDodges() + 1));      // charge refunded
+            entityData.set(DODGE_TIME, DODGE_IFRAMES + 6);
+            entityData.set(COUNTER, COUNTER_TICKS);
+            TitanUtil.particles(sl, ParticleTypes.END_ROD, position().add(0, 40, 0), 80, 8, 25, 8, 0.25);
+            playAt(ModSounds.UI_PERFECT.get(), 60, 4f, 1.0f);
+            if (getControllingPassenger() instanceof ServerPlayer pilot) FightPacket.send(pilot, new FightPacket(FightPacket.PERFECT_DODGE, 0, 0, 0));
+        }
         triggerAnim("attack", dir == 0 ? "dodge_left" : dir == 1 ? "dodge_right" : "dodge_back");
         Vec3 side = TitanUtil.local(this, dir == 0 ? -spec.width() / TitanUtil.K / 2 : dir == 1 ? spec.width() / TitanUtil.K / 2 : 0, 30, dir >= 2 ? 6 : 0);
         TitanUtil.particles(sl, ParticleTypes.FLAME, side, 40, 2, 4, 2, 0.15);
         TitanUtil.particles(sl, ParticleTypes.LARGE_SMOKE, side, 30, 3, 5, 3, 0.08);
         TitanUtil.particles(sl, ParticleTypes.CLOUD, position().add(0, 1, 0), 60, 8, 0.5, 8, 0.25);
-        playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, 30, 6f, 0.5f);
-        playAt(SoundEvents.PISTON_EXTEND, 10, 5f, 0.4f);
+        playAt(ModSounds.MECH_DODGE.get(), 30, 6f, 0.9f + random.nextFloat() * 0.2f);
+    }
+
+    // ------------------------------------------------------------------ melee, guard, grab (v0.9)
+    public boolean isBlocking() { return entityData.get(BLOCKING); }
+    public int getHeldId() { return entityData.get(HELD); }
+    public int getPinned() { return entityData.get(PINNED); }
+    public int getMashProgress() { return entityData.get(MASH); }
+    public int getCounter() { return entityData.get(COUNTER); }
+    public int getStrain() { return entityData.get(STRAIN); }
+    public boolean isBusy() { return comboStep > 0 || grabTick >= 0 || holdAction > 0; }
+
+    /** Hull damage stage: 0 intact, 1 dented (some plates gone), 2 battered, 3 critical. */
+    public int damageStage() {
+        float hp = getHealth() / getMaxHealth();
+        return hp > 0.7f ? 0 : hp > 0.45f ? 1 : hp > 0.2f ? 2 : 3;
+    }
+
+    public KaijuEntity getHeld() {
+        int id = getHeldId();
+        return id >= 0 && level().getEntity(id) instanceof KaijuEntity k ? k : null;
+    }
+
+    /** Where a held kaiju hangs: lifted off the ground right in front of the chest. Same on both sides so it stays smooth. */
+    public Vec3 holdPoint(KaijuEntity k) {
+        float yaw = yBodyRot * Mth.DEG_TO_RAD;
+        double fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
+        double d = spec.width() / 2 + k.getBbWidth() * 0.32 + 2;
+        double lift = 11 + (holdAction == 2 ? 0 : Math.sin(tickCount * 0.3) * 0.5);
+        return new Vec3(getX() + fx * d, getY() + lift, getZ() + fz * d);
+    }
+
+    private ServerPlayer pilot() { return getControllingPassenger() instanceof ServerPlayer p ? p : null; }
+
+    private void fx(int kind, int a, int b, int c) {
+        ServerPlayer p = pilot();
+        if (p != null) FightPacket.send(p, new FightPacket(kind, a, b, c));
+    }
+
+    private void impulse(Vec3 v) {
+        ServerPlayer p = pilot();
+        if (p != null) FightPacket.send(p, new FightPacket(FightPacket.IMPULSE, 0, 0, 0, v));
+    }
+
+    /** Left click: jab, cross, uppercut. Pressing again during a swing queues the next blow. Also mashes free / slams. */
+    public void serverMelee() {
+        if (!(level() instanceof ServerLevel sl) || !isAlive() || isCarried()) return;
+        if (getPinned() > 0) { mash(sl); return; }
+        if (getHeldId() >= 0) { startHoldAction(2); return; }
+        if (isBlocking() || getActiveSlot() >= 0 || grabTick >= 0) return;
+        if (comboStep > 0) {
+            if (comboStep < 3 && comboTick >= COMBO_HIT[comboStep] - 5) comboQueued = true;
+            return;
+        }
+        startCombo(tickCount - comboEndTick <= 10 && lastComboStep < 3 ? lastComboStep + 1 : 1);
+    }
+
+    private void startCombo(int step) {
+        comboStep = step;
+        comboTick = 0;
+        comboQueued = false;
+        hitThisMove.clear();
+        triggerAnim("attack", "combo" + step);
+        playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 3f, 0.8f + random.nextFloat() * 0.25f);
+    }
+
+    private void tickCombo(ServerLevel sl) {
+        if (comboStep == 0) return;
+        int t = ++comboTick;
+        LivingEntity lock = getLockTarget();
+        if (lock != null && t < COMBO_HIT[comboStep]) faceSmoothly(lock, 6f);
+        if (t == COMBO_HIT[comboStep] - 3) playAt(ModSounds.MECH_SWING.get(), spec.shoulderY() - 6, 5f, comboStep == 3 ? 0.75f : 0.95f);
+        if (t == COMBO_HIT[comboStep]) comboHit(sl, comboStep);
+        boolean chain = comboQueued && comboStep < 3 && t >= COMBO_HIT[comboStep] + 3;
+        if (t >= COMBO_LEN[comboStep] || chain) {
+            lastComboStep = comboStep;
+            comboEndTick = tickCount;
+            int next = chain ? comboStep + 1 : 0;
+            comboStep = 0;
+            if (next > 0) startCombo(next);
+        }
+    }
+
+    private void faceSmoothly(Entity e, float step) {
+        float want = (float) (Mth.atan2(e.getZ() - getZ(), e.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
+        if (getControllingPassenger() == null) { setYRot(Mth.approachDegrees(getYRot(), want, step)); yBodyRot = getYRot(); }
+    }
+
+    private void comboHit(ServerLevel sl, int step) {
+        double side = step == 1 ? spec.armX() * 0.45 : -spec.armX() * 0.45;
+        double reach = spec.reach() * (step == 3 ? 0.8 : 0.9);
+        Vec3 fist = TitanUtil.local(this, side, spec.shoulderY() - (step == 3 ? 2 : 8), -reach);
+        AABB box = TitanUtil.boxAt(TitanUtil.local(this, side * 0.5, spec.shoulderY() - 14, -reach * 0.8), spec.width() * 0.5 + 6, 32, 18);
+        boolean counter = getCounter() > 0;
+        float base = (step == 3 ? 95 : step == 2 ? 58 : 46) * (counter ? 1.6f : 1f);
+        float dealt = TitanUtil.hurtArea(this, box, dmg(base), step == 3 ? 3.0 : 0.8, step == 3 ? 0.9 : 0.1);
+        boolean hit = dealt > 0;
+        for (KaijuEntity k : level().getEntitiesOfClass(KaijuEntity.class, box, LivingEntity::isAlive)) {
+            if (step == 3 || counter) k.stagger(step == 3 ? 36 : 26);
+            else k.flinch();
+            hit = true;
+        }
+        if (hit) {
+            if (counter) entityData.set(COUNTER, 0);
+            TitanUtil.particles(sl, step == 3 ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION, fist, step == 3 ? 1 : 3, 2, 2, 2, 0);
+            TitanUtil.particles(sl, ParticleTypes.CRIT, fist, 60, 3, 3, 3, 0.9);
+            TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, fist, 30, 2, 2, 2, 0.6);
+            sl.playSound(null, fist.x, fist.y, fist.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, step == 3 ? 8f : 6f,
+                    (step == 3 ? 0.75f : 0.95f) + random.nextFloat() * 0.1f);
+            ModNetwork.shake(sl, fist, step == 3 ? 1.1f : 0.6f, 100);
+        } else {
+            TitanUtil.particles(sl, ParticleTypes.CLOUD, fist, 12, 2, 2, 2, 0.15);
+        }
+        fx(FightPacket.COMBO, step, hit ? 1 : 0, counter ? 1 : 0);
+    }
+
+    /** Right mouse held (sent with the aim packet). */
+    public void setGuard(boolean on) {
+        if (on && (getHeldId() >= 0 || getPinned() > 0 || getActiveSlot() >= 0 || comboStep > 0 || grabTick >= 0 || isCarried() || !isAlive())) on = false;
+        if (on == isBlocking()) return;
+        entityData.set(BLOCKING, on);
+        if (on) {
+            blockStart = tickCount;
+            playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 2.5f, 0.7f);
+        }
+    }
+
+    /** A kaiju has started an attack on this mech: remember when it lands (for perfect dodges) and warn the pilot. */
+    public void telegraph(KaijuEntity k, int ticks, int hint) {
+        incomingKaiju = k.getId();
+        incomingImpact = level().getGameTime() + ticks;
+        if (Config.QUICK_TIME_EVENTS.get()) fx(FightPacket.TELEGRAPH, k.getId(), ticks, hint);
+    }
+
+    private boolean inFront(Vec3 from) {
+        Vec3 to = new Vec3(from.x - getX(), 0, from.z - getZ());
+        return to.lengthSqr() < 1.0E-4 || to.normalize().dot(Vec3.directionFromRotation(0, getYRot())) > 0.2;
+    }
+
+    private void parry(ServerLevel sl, KaijuEntity k) {
+        entityData.set(COUNTER, COUNTER_TICKS);
+        incomingKaiju = -1;
+        k.stagger(60);
+        Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.5);
+        TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, c, 160, 6, 6, 6, 1.2);
+        TitanUtil.particles(sl, ParticleTypes.FLASH, c, 1, 0, 0, 0, 0);
+        TitanUtil.particles(sl, ParticleTypes.END_ROD, c, 50, 4, 4, 4, 0.4);
+        sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_PARRY.get(), SoundSource.NEUTRAL, 7f, 1.0f);
+        ModNetwork.shake(sl, c, 0.9f, 120);
+        fx(FightPacket.PARRY, k.getId(), 0, 0);
+    }
+
+    private void blocked(ServerLevel sl, float amount) {
+        Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.5);
+        TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, c, 70, 5, 5, 5, 0.8);
+        TitanUtil.particles(sl, ParticleTypes.CRIT, c, 40, 4, 4, 4, 0.6);
+        sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_BLOCK.get(), SoundSource.NEUTRAL, 6f, 0.85f + random.nextFloat() * 0.2f);
+        ModNetwork.shake(sl, c, 0.5f, 90);
+        impulse(Vec3.directionFromRotation(0, getYRot()).scale(-Math.min(1.4, 0.3 + amount / 120.0)));
+        fx(FightPacket.BLOCKED, 0, (int) amount, 0);
+    }
+
+    /** Pinned by a grappling kaiju: no walking, no weapons; mash left click to break out before it crushes the hull. */
+    public boolean pin(KaijuEntity k, int ticks) {
+        if (getPinned() > 0 || getDodgeTime() > 0 || isBlocking() || !isAlive() || getHeldId() >= 0 || isCarried()) return false;
+        entityData.set(PINNED, ticks);
+        entityData.set(MASH, 0);
+        pinKaiju = k.getId();
+        mashCount = 0;
+        mashNeeded = k.isEnraged() ? 16 : 12;
+        comboStep = 0;
+        if (getActiveSlot() >= 0) { entityData.set(ACTIVE, -1); entityData.set(BLADE_OUT, false); }
+        playAt(ModSounds.MECH_HURT.get(), 50, 6f, 0.7f);
+        fx(FightPacket.PINNED, k.getId(), ticks, mashNeeded);
+        return true;
+    }
+
+    private void mash(ServerLevel sl) {
+        mashCount++;
+        entityData.set(MASH, Math.min(100, mashCount * 100 / mashNeeded));
+        Vec3 c = TitanUtil.local(this, 0, spec.shoulderY(), -spec.reach() * 0.4);
+        TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, c, 12, 4, 4, 4, 0.5);
+        if (mashCount % 3 == 0) playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 3f, 0.9f + mashCount * 0.03f);
+        if (mashCount >= mashNeeded) breakFree(sl, true);
+    }
+
+    private void breakFree(ServerLevel sl, boolean won) {
+        KaijuEntity k = level().getEntity(pinKaiju) instanceof KaijuEntity kk ? kk : null;
+        entityData.set(PINNED, 0);
+        entityData.set(MASH, 0);
+        pinKaiju = -1;
+        if (k != null) k.endGrapple(won);
+        if (won) {
+            entityData.set(COUNTER, COUNTER_TICKS);
+            triggerAnim("attack", "combo3");
+            Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.6);
+            TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, c, 1, 0, 0, 0, 0);
+            sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 8f, 0.7f);
+            ModNetwork.shake(sl, c, 1.2f, 120);
+        } else {
+            impulse(Vec3.directionFromRotation(0, getYRot()).scale(-1.6).add(0, 0.3, 0));
+        }
+        fx(FightPacket.FREED, won ? 1 : 0, 0, 0);
+    }
+
+    /** The closest kaiju within arm's reach in front, if one can be picked up. Used by the server and the HUD prompt. */
+    public KaijuEntity grabCandidate() {
+        if (getHeldId() >= 0 || getPinned() > 0) return null;
+        Vec3 fwd = Vec3.directionFromRotation(0, getYRot());
+        return level().getEntitiesOfClass(KaijuEntity.class, getBoundingBox().inflate(48, 30, 48), KaijuEntity::canBeGrabbed).stream()
+                .filter(k -> {
+                    Vec3 to = new Vec3(k.getX() - getX(), 0, k.getZ() - getZ());
+                    double edge = to.length() - k.getBbWidth() / 2 - getBbWidth() / 2;
+                    return edge < 14 && k.getY() - getY() < 30 && (to.lengthSqr() < 1 || to.normalize().dot(fwd) > 0.55);
+                })
+                .min(Comparator.comparingDouble(this::distanceToSqr)).orElse(null);
+    }
+
+    public int getGrabCooldown() { return grabCooldown; }
+
+    /** Middle click: grab the kaiju in front and lift it, or throw the one already held. */
+    public void serverGrab() {
+        if (!(level() instanceof ServerLevel) || !isAlive() || isCarried() || getPinned() > 0) return;
+        if (getHeldId() >= 0) { startHoldAction(1); return; }
+        if (grabTick >= 0 || grabCooldown > 0 || getActiveSlot() >= 0 || comboStep > 0) return;
+        KaijuEntity k = grabCandidate();
+        if (k == null) { fx(FightPacket.GRAB_MISS, 0, 0, 0); return; }
+        entityData.set(BLOCKING, false);
+        grabTick = 0;
+        grabTarget = k.getId();
+        triggerAnim("attack", "grab");
+        playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 4f, 0.75f);
+    }
+
+    private void tickGrab(ServerLevel sl) {
+        if (grabCooldown > 0 && getHeldId() < 0) grabCooldown--;
+        if (grabTick < 0) return;
+        int t = ++grabTick;
+        if (t == 7) {
+            KaijuEntity k = level().getEntity(grabTarget) instanceof KaijuEntity kk && kk.canBeGrabbed() ? kk : null;
+            Vec3 to = k == null ? Vec3.ZERO : new Vec3(k.getX() - getX(), 0, k.getZ() - getZ());
+            if (k != null && to.length() - k.getBbWidth() / 2 - getBbWidth() / 2 < 18) {
+                entityData.set(HELD, k.getId());
+                k.setHeldBy(this);
+                holdTicks = 0;
+                holdLimit = k.isEnraged() ? 50 : 70;
+                holdAction = 0;
+                Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.7);
+                sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_GRAB.get(), SoundSource.NEUTRAL, 7f, 0.9f);
+                TitanUtil.particles(sl, ParticleTypes.CRIT, c, 50, 4, 4, 4, 0.6);
+                ModNetwork.shake(sl, c, 0.8f, 110);
+            } else {
+                fx(FightPacket.GRAB_MISS, 0, 0, 0);
+                grabCooldown = 30;
+            }
+        }
+        if (t >= 12) grabTick = -1;
+    }
+
+    private void tickHold(ServerLevel sl) {
+        if (getHeldId() < 0) return;
+        KaijuEntity k = getHeld();
+        if (k == null || !k.isAlive() || k.isDeadOrDying()) { release(null); return; }
+        holdTicks++;
+        entityData.set(STRAIN, Math.min(100, holdTicks * 100 / Math.max(1, holdLimit)));
+        Vec3 p = holdPoint(k);
+        k.moveTo(p.x, p.y, p.z, getYRot() + 180f, 0);
+        k.yBodyRot = k.yHeadRot = getYRot() + 180f;
+        if (holdTicks % 12 == 0) {
+            TitanUtil.particles(sl, ParticleTypes.CRIT, p.add(0, 20, 0), 20, 6, 10, 6, 0.4);
+            if (random.nextInt(2) == 0) k.playAt(ModSounds.KAIJU_SNARL.get(), 7f, 0.8f + random.nextFloat() * 0.2f);
+            ModNetwork.shake(sl, p, 0.4f, 80);
+        }
+        if (holdAction > 0) { tickHoldAction(sl, k); return; }
+        if (holdTicks >= holdLimit) {                       // it wriggles free and shoves the mech back
+            release(k);
+            k.breakHold(this);
+            impulse(Vec3.directionFromRotation(0, getYRot()).scale(-1.3).add(0, 0.2, 0));
+            fx(FightPacket.HOLD_BROKEN, k.getId(), 0, 0);
+        }
+    }
+
+    private void startHoldAction(int action) {
+        if (holdAction > 0 || getHeldId() < 0) return;
+        holdAction = action;
+        holdActionTick = 0;
+        triggerAnim("attack", action == 1 ? "throw" : "slam_held");
+        playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 4f, 0.65f);
+    }
+
+    private void tickHoldAction(ServerLevel sl, KaijuEntity k) {
+        int t = ++holdActionTick;
+        if (holdAction == 1) {                                // throw: heave it forward and up
+            if (t == 6) playAt(ModSounds.MECH_THROW.get(), spec.shoulderY(), 7f, 0.9f);
+            if (t == 9) {
+                Vec3 fwd = Vec3.directionFromRotation(0, getYRot());
+                release(k);
+                k.thrownBy(this, fwd.scale(3.8).add(0, 1.35, 0));
+                ModNetwork.shake(sl, position(), 0.8f, 120);
+            }
+        } else {                                              // slam: overhead, then straight down into the ground
+            if (t == 8) playAt(ModSounds.MECH_SWING.get(), spec.shoulderY(), 6f, 0.6f);
+            if (t == 11) {
+                Vec3 p = holdPoint(k);
+                int gy = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(p.x), Mth.floor(p.z));
+                release(k);
+                k.moveTo(p.x, Math.min(getY() + 2, Math.max(gy, getY() - 6)), p.z, k.getYRot(), 0);
+                k.slammedBy(this);
+            }
+        }
+    }
+
+    /** Let go of the held kaiju (dropped where it hangs unless thrown / slammed afterwards). */
+    private void release(KaijuEntity k) {
+        if (k == null) k = getHeld();
+        entityData.set(HELD, -1);
+        entityData.set(STRAIN, 0);
+        holdAction = 0;
+        holdTicks = 0;
+        grabCooldown = GRAB_COOLDOWN;
+        if (k != null && k.getHeldBy() == getId()) k.setHeldBy(null);
+    }
+
+    private void tickPinned(ServerLevel sl) {
+        int p = getPinned();
+        if (p <= 0) return;
+        Entity k = level().getEntity(pinKaiju);
+        if (!(k instanceof KaijuEntity kk) || !kk.isAlive() || kk.isDeadOrDying()) {
+            entityData.set(PINNED, 0); entityData.set(MASH, 0); pinKaiju = -1;
+            fx(FightPacket.FREED, 1, 0, 0);
+            return;
+        }
+        entityData.set(PINNED, p - 1);
+        if (p - 1 <= 0) breakFree(sl, false);
+    }
+
+    /** Armour plates blow off as the hull drops through each damage stage (the model hides them client side). */
+    private void tickDamageStage(ServerLevel sl) {
+        int st = damageStage();
+        if (lastStage < 0) lastStage = st;
+        if (st > lastStage && isAlive()) {
+            double[][] spots = {{spec.armX() * 0.9, spec.shoulderY() + 4, 0}, {-spec.footX(), 26, -3}, {-spec.armX(), spec.shoulderY() - 10, 0},
+                    {spec.footX(), 12, -4}, {6, spec.shoulderY() - 12, -8}, {spec.armX(), spec.shoulderY() - 10, 0}, {-spec.footX(), 12, -4},
+                    {spec.footX(), 26, -3}, {-spec.armX() * 0.9, spec.shoulderY() + 4, 0}, {-6, spec.shoulderY() - 12, -8}};
+            int from = st == 1 ? 0 : st == 2 ? 2 : 5, to = st == 1 ? 2 : st == 2 ? 5 : 10;
+            for (int i = from; i < to; i++) {
+                Vec3 at = TitanUtil.local(this, spots[i][0], spots[i][1], spots[i][2]);
+                TitanUtil.particles(sl, ParticleTypes.EXPLOSION, at, 3, 2, 2, 2, 0);
+                TitanUtil.particles(sl, ParticleTypes.LARGE_SMOKE, at, 30, 2, 2, 2, 0.08);
+                TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, at, 60, 2, 2, 2, 0.7);
+                if (Config.DEBRIS.get()) {
+                    for (int j = 0; j < 5; j++) {
+                        Vec3 out = at.subtract(position().add(0, at.y - getY(), 0)).normalize();
+                        Vec3 v = out.scale(0.5 + random.nextDouble() * 0.6).add(random.nextGaussian() * 0.25, 0.4 + random.nextDouble() * 0.5, random.nextGaussian() * 0.25);
+                        BlockState plate = j % 3 == 0 ? Blocks.IRON_BLOCK.defaultBlockState() : j % 3 == 1 ? Blocks.GRAY_CONCRETE.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState();
+                        DebrisEntity.launch(sl, BlockPos.containing(at), plate, v, 0f);
+                    }
+                }
+                sl.playSound(null, at.x, at.y, at.z, ModSounds.MECH_ARMOR_BREAK.get(), SoundSource.NEUTRAL, 6f, 0.8f + random.nextFloat() * 0.3f);
+            }
+            ModNetwork.shake(sl, position(), 0.9f, 140);
+            fx(FightPacket.ARMOR_BREACH, st, 0, 0);
+        }
+        lastStage = st;
     }
 
     // ------------------------------------------------------------------ piloting
@@ -257,8 +674,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         player.startRiding(this);
         com.ironcolossi.world.MechDirectory.get(((ServerLevel) level()).getServer()).recordPilot(this, player);
         Vec3 c = cockpit();
-        level().playSound(null, c.x, c.y, c.z, SoundEvents.BEACON_ACTIVATE, SoundSource.NEUTRAL, 3f, 0.6f);
-        level().playSound(null, c.x, c.y, c.z, SoundEvents.PISTON_CONTRACT, SoundSource.NEUTRAL, 3f, 0.5f);
+        level().playSound(null, c.x, c.y, c.z, ModSounds.MECH_POWER_UP.get(), SoundSource.NEUTRAL, 3f, 1.0f);
     }
 
     @Override
@@ -316,7 +732,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     protected Vec3 getRiddenInput(Player player, Vec3 input) {
         WeaponType w = getActiveWeapon();
         Vec3 raw = Vec3.ZERO;
-        if (!isDeadOrDying() && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
+        if (!isDeadOrDying() && getPinned() <= 0 && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
             float forward = player.zza;
             if (forward < 0) forward *= 0.55f;
             raw = new Vec3(player.xxa * 0.7f, 0, forward);
@@ -331,20 +747,22 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     @Override
     protected float getRiddenSpeed(Player player) {
         double s = getAttributeValue(Attributes.MOVEMENT_SPEED) * Config.MECH_SPEED_MULTIPLIER.get();
-        if (isBoosting()) s *= 1.75;
+        float boost = level().isClientSide ? boostRamp : isBoosting() ? 1f : 0f;
+        s *= 1 + 0.8 * boost;                                // eases in and out instead of snapping to full speed
         if (getActiveSlot() >= 0) s *= 0.5;
+        if (clientGuard || isBlocking()) s *= 0.4;
+        if (getHeldId() >= 0) s *= 0.45;
         return (float) s;
     }
 
     // jump jets (hold and release jump while piloting)
     @Override public void onPlayerJump(int power) { if (power > 0) pendingJump = Math.min(1f, power / 90f); }
-    @Override public boolean canJump() { return isAlive() && getActiveSlot() < 0 && onGround(); }
+    @Override public boolean canJump() { return isAlive() && getActiveSlot() < 0 && onGround() && getPinned() <= 0 && getHeldId() < 0; }
     @Override public void handleStopJump() {}
     @Override
     public void handleStartJump(int power) {
         if (level() instanceof ServerLevel sl) {
-            playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, 30, 6f, 0.4f);
-            playAt(SoundEvents.BLAZE_SHOOT, 30, 5f, 0.5f);
+            playAt(ModSounds.MECH_BOOST_START.get(), 30, 7f, 0.8f);
             TitanUtil.particles(sl, ParticleTypes.FLAME, position().add(0, 2, 0), 80, spec.width() / 3, 1, spec.width() / 3, 0.1);
             TitanUtil.particles(sl, ParticleTypes.CLOUD, position().add(0, 1, 0), 60, spec.width() / 2, 0.5, spec.width() / 2, 0.2);
             triggerAnim("attack", "jump");
@@ -378,6 +796,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             le.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 100, 0, false, false));
         setBoosting(false);
         setLockId(-1);
+        if (!level().isClientSide) {
+            entityData.set(BLOCKING, false);
+            if (getHeldId() >= 0) release(null);
+            if (getPinned() > 0 && level() instanceof ServerLevel sl) breakFree(sl, false);
+        }
     }
 
     @Override
@@ -389,6 +812,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public void tryFire(int slot, Player pilot) {
         if (slot < 0 || slot >= SLOTS) return;
         if (getActiveSlot() >= 0 || getCooldown(slot) > 0 || isDeadOrDying()) return;
+        if (isBlocking() || getHeldId() >= 0 || getPinned() > 0 || isBusy()) return;
         WeaponType w = getWeapon(slot);
         entityData.set(ACTIVE, slot);
         weaponTick = 0;
@@ -396,12 +820,12 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         setCooldown(slot, w.cooldown);
         triggerAnim("attack", w.anim);
         switch (w) {
-            case PLASMA_LANCE, LANCE_BURST -> playAt(SoundEvents.BEACON_POWER_SELECT, spec.shoulderY(), 5f, 0.5f);
-            case ARC_BLADE, TWIN_BLADES -> { entityData.set(BLADE_OUT, true); playAt(SoundEvents.ARMOR_EQUIP_NETHERITE, 40, 5f, 0.5f); }
-            case HORNET_MISSILES, FLAK_BARRAGE -> playAt(SoundEvents.PISTON_EXTEND, spec.podY(), 5f, 0.5f);
-            case JET_DASH, SKY_LEAP -> { playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, 40, 6f, 0.4f); playAt(SoundEvents.BLAZE_SHOOT, 40, 5f, 0.5f); }
-            case FLAMETHROWER, INFERNO_BURST, MAGMA_MORTAR -> playAt(SoundEvents.FIRECHARGE_USE, spec.shoulderY(), 6f, 0.5f);
-            default -> playAt(SoundEvents.IRON_GOLEM_ATTACK, 50, 5f, 0.4f);
+            case PLASMA_LANCE, LANCE_BURST -> playAt(ModSounds.PLASMA_CHARGE.get(), spec.shoulderY(), 5f, w == WeaponType.LANCE_BURST ? 1.3f : 1.0f);
+            case ARC_BLADE, TWIN_BLADES -> { entityData.set(BLADE_OUT, true); playAt(ModSounds.BLADE_SWING.get(), 40, 5f, 0.8f); }
+            case HORNET_MISSILES, FLAK_BARRAGE -> playAt(ModSounds.MECH_SERVO.get(), spec.podY(), 4f, 1.2f);
+            case JET_DASH, SKY_LEAP -> playAt(ModSounds.MECH_BOOST_START.get(), 40, 7f, 0.9f);
+            case FLAMETHROWER, INFERNO_BURST, MAGMA_MORTAR -> playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 4f, 0.7f);
+            default -> playAt(ModSounds.MECH_SERVO.get(), 50, 4f, 0.8f);
         }
     }
 
@@ -414,7 +838,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         boolean done = t >= w.duration;
         switch (w) {
             case HAMMER_FIST -> { if (t == 9) punch(sl); }
-            case PLASMA_LANCE -> { if (t == 15) shoot(TitanProjectile.Kind.PLASMA, muzzle(), 3.4, 0, SoundEvents.WARDEN_SONIC_BOOM, 1.4f); }
+            case PLASMA_LANCE -> { if (t == 15) shoot(TitanProjectile.Kind.PLASMA, muzzle(), 3.4, 0, ModSounds.PLASMA_FIRE.get(), 1.0f); }
             case ARC_BLADE -> { if (t == 12) bladeSweep(sl, 110, 26); }
             case TWIN_BLADES -> { if (t == 11) bladeSweep(sl, 150, 34); }
             case HORNET_MISSILES -> { if (t >= 10 && t <= 30 && (t - 10) % 4 == 0) missiles(sl, pilot); }
@@ -423,11 +847,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             case FLAK_BARRAGE -> {
                 if (t >= 6 && t <= 34 && t % 2 == 0) {
                     Vec3 pod = TitanUtil.local(this, (t % 4 == 0 ? 1 : -1) * spec.podX(), spec.podY(), spec.podZ() - 8);
-                    shoot(TitanProjectile.Kind.FLAK, pod, 4.0, 0.05, SoundEvents.GENERIC_EXPLODE, 1.8f);
+                    shoot(TitanProjectile.Kind.FLAK, pod, 4.0, 0.05, ModSounds.FLAK_FIRE.get(), 0.9f + random.nextFloat() * 0.2f);
                 }
             }
             case FORTIFY -> { if (t == 7) fortify(sl); }
-            case LANCE_BURST -> { if (t >= 6 && t <= 27 && (t - 6) % 3 == 0) shoot(TitanProjectile.Kind.BEAM, muzzle(), 5.0, 0.02, SoundEvents.BEACON_DEACTIVATE, 1.8f); }
+            case LANCE_BURST -> { if (t >= 6 && t <= 27 && (t - 6) % 3 == 0) shoot(TitanProjectile.Kind.BEAM, muzzle(), 5.0, 0.02, ModSounds.BEAM_FIRE.get(), 0.95f + random.nextFloat() * 0.1f); }
             case JET_DASH -> {
                 if (t % 2 == 0 && t <= 16) {
                     contactHit(sl, 80);
@@ -486,8 +910,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         TitanUtil.hurtArea(this, TitanUtil.boxAt(TitanUtil.local(this, spec.armX() * 0.6, spec.shoulderY() - 12, -(spec.reach() - 10)), 16, 34, 16), dmg(75), 3.0, 0.6);
         TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, fist, 1, 0, 0, 0, 0);
         TitanUtil.particles(sl, ParticleTypes.CRIT, fist, 80, 3, 3, 3, 0.8);
-        sl.playSound(null, fist.x, fist.y, fist.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 6f, 0.6f);
-        sl.playSound(null, fist.x, fist.y, fist.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 6f, 0.4f);
+        sl.playSound(null, fist.x, fist.y, fist.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 7f, 0.8f);
+        sl.playSound(null, fist.x, fist.y, fist.z, ModSounds.EXPLOSION.get(), SoundSource.NEUTRAL, 4f, 1.3f);
         ModNetwork.shake(sl, fist, 0.8f, 100);
     }
 
@@ -498,8 +922,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             TitanUtil.particles(sl, ParticleTypes.SWEEP_ATTACK, p, 2, 1, 1, 1, 0);
             TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, p, 10, 2, 2, 2, 0.3);
         }
-        playAt(SoundEvents.PLAYER_ATTACK_SWEEP, 40, 8f, 0.4f);
-        playAt(SoundEvents.TRIDENT_RIPTIDE_3, 40, 5f, 0.6f);
+        playAt(ModSounds.BLADE_SWING.get(), 40, 7f, 1.0f);
+        playAt(ModSounds.MECH_SWING.get(), 40, 5f, 0.8f);
         ModNetwork.shake(sl, position(), 0.5f, 80);
     }
 
@@ -512,7 +936,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             TitanProjectile.shoot(this, TitanProjectile.Kind.MISSILE, pod, launch).homeOn(homing, target);
             TitanUtil.particles(sl, ParticleTypes.CLOUD, pod, 10, 1, 1, 1, 0.1);
         }
-        playAt(SoundEvents.FIREWORK_ROCKET_LAUNCH, spec.podY(), 6f, 0.6f);
+        playAt(ModSounds.MISSILE_LAUNCH.get(), spec.podY(), 6f, 0.9f + random.nextFloat() * 0.2f);
     }
 
     private Entity missileTarget(Player pilot) {
@@ -534,8 +958,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         groundRing(sl, foot, radius);
         TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, foot, 2, 4, 0, 4, 0);
         TitanUtil.particles(sl, ParticleTypes.CLOUD, foot, 120, radius / 2, 1, radius / 2, 0.25);
-        sl.playSound(null, foot.x, foot.y, foot.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 9f, 0.5f);
-        sl.playSound(null, foot.x, foot.y, foot.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 8f, 0.3f);
+        sl.playSound(null, foot.x, foot.y, foot.z, ModSounds.EXPLOSION.get(), SoundSource.NEUTRAL, 9f, 0.7f);
+        sl.playSound(null, foot.x, foot.y, foot.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 8f, 0.6f);
         ModNetwork.shake(sl, foot, 1.6f, 160);
     }
 
@@ -566,8 +990,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private void fortify(ServerLevel sl) {
         entityData.set(FORTIFIED, 200);
         TitanUtil.particles(sl, ParticleTypes.TOTEM_OF_UNDYING, position().add(0, 40, 0), 300, 10, 25, 10, 0.5);
-        playAt(SoundEvents.BEACON_ACTIVATE, 40, 6f, 0.4f);
-        playAt(SoundEvents.ANVIL_PLACE, 40, 6f, 0.4f);
+        playAt(ModSounds.MECH_POWER_UP.get(), 40, 6f, 0.8f);
+        playAt(ModSounds.MECH_BLOCK.get(), 40, 5f, 0.7f);
     }
 
     private void contactHit(ServerLevel sl, float damage) {
@@ -597,7 +1021,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (k == 7 && random.nextFloat() < 0.3f) igniteNear(sl, p);
         }
         TitanUtil.particles(sl, ParticleTypes.LAVA, from, 2, 1, 1, 1, 0);
-        if (t % 4 == 0) sl.playSound(null, from.x, from.y, from.z, SoundEvents.BLAZE_SHOOT, SoundSource.NEUTRAL, 5f, 0.5f);
+        if (t % 10 == 8) sl.playSound(null, from.x, from.y, from.z, ModSounds.FLAMETHROWER.get(), SoundSource.NEUTRAL, 6f, 0.9f + random.nextFloat() * 0.15f);
     }
 
     private void igniteNear(ServerLevel sl, Vec3 p) {
@@ -621,7 +1045,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 .add(random.nextGaussian() * 0.05, 0, random.nextGaussian() * 0.05);
         TitanProjectile.shoot(this, TitanProjectile.Kind.MAGMA, from, v);
         TitanUtil.particles(sl, ParticleTypes.LAVA, from, 10, 1.5, 1.5, 1.5, 0);
-        sl.playSound(null, from.x, from.y, from.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 5f, 1.2f);
+        sl.playSound(null, from.x, from.y, from.z, ModSounds.FLAK_FIRE.get(), SoundSource.NEUTRAL, 5f, 0.6f);
         ModNetwork.shake(sl, from, 0.4f, 60);
     }
 
@@ -637,8 +1061,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             }
         }
         TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, c.add(0, 40, 0), 3, 6, 10, 6, 0);
-        playAt(SoundEvents.GENERIC_EXPLODE, 40, 9f, 0.5f);
-        playAt(SoundEvents.BLAZE_SHOOT, 40, 8f, 0.4f);
+        playAt(ModSounds.EXPLOSION.get(), 40, 9f, 0.7f);
+        playAt(ModSounds.FLAMETHROWER.get(), 40, 8f, 0.7f);
         ModNetwork.shake(sl, c, 1.4f, 150);
     }
 
@@ -666,12 +1090,24 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 entityData.set(DODGES, getDodges() + 1);
             }
             if (getLockTarget() == null && getLockId() >= 0) setLockId(-1);
+            ServerLevel slv = (ServerLevel) level();
+            if (isAlive()) {
+                tickCombo(slv);
+                tickGrab(slv);
+                tickHold(slv);
+                tickPinned(slv);
+                tickDamageStage(slv);
+            }
+            if (getCounter() > 0) entityData.set(COUNTER, getCounter() - 1);
+            if (incomingKaiju >= 0 && level().getGameTime() > incomingImpact + 4) incomingKaiju = -1;
+            if (isBlocking() && getControllingPassenger() == null) entityData.set(BLOCKING, false);
             if (isBoosting() && tickCount % 3 == 0) {
                 ServerLevel sl = (ServerLevel) level();
                 TitanUtil.particles(sl, ParticleTypes.FLAME, TitanUtil.local(this, 0, 48, 14), 10, 3, 4, 2, 0.05);
                 TitanUtil.particles(sl, ParticleTypes.SMOKE, TitanUtil.local(this, 0, 48, 16), 6, 3, 4, 2, 0.05);
             }
         } else {
+            guardOffTicks = isBlocking() ? 0 : guardOffTicks + 1;
             if (dodgeTicks > 0 && isControlledByLocalInstance()) {      // keep the dodge going for a few ticks
                 dodgeTicks--;
                 setDeltaMovement(dodgeVel.x, getDeltaMovement().y, dodgeVel.z);
@@ -688,7 +1124,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (Double.isNaN(visualY) || Math.abs(getY() - visualY) > 14 || isCarried()) visualY = getY();
         else visualY += (getY() - visualY) * 0.3;
         float hp = getHealth() / getMaxHealth();
-        if (hp < 0.6f && isAlive() && tickCount % (hp < 0.3f ? 2 : 5) == 0) {
+        if (hp < 0.7f && isAlive() && tickCount % (hp < 0.2f ? 1 : hp < 0.45f ? 3 : 6) == 0) {
             Vec3 p = TitanUtil.local(this, (random.nextDouble() - 0.5) * 30, 20 + random.nextDouble() * 50, (random.nextDouble() - 0.5) * 14);
             level().addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, p.x, p.y, p.z, 0, 0.12, 0);
             if (hp < 0.4f) level().addAlwaysVisibleParticle(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, random.nextGaussian() * 0.3, 0.2, random.nextGaussian() * 0.3);
@@ -710,6 +1146,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 stepAccum = 0;
                 leftStep = !leftStep;
                 footstep(this, TitanUtil.local(this, (leftStep ? 1 : -1) * spec.footX(), 0, -2), isBoosting() ? 0.9f : 0.7f);
+                if (damageStage() >= 2 && random.nextInt(3) == 0)
+                    level().playLocalSound(getX(), getY() + 30, getZ(), ModSounds.MECH_SERVO.get(), SoundSource.NEUTRAL, 3f, 0.5f, false);
             }
         }
     }
@@ -740,8 +1178,9 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             l.addAlwaysVisibleParticle(ParticleTypes.CLOUD, foot.x + Math.cos(a) * 6, foot.y + 0.5, foot.z + Math.sin(a) * 6,
                     Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.2);
         }
-        l.playLocalSound(foot.x, foot.y, foot.z, SoundEvents.IRON_GOLEM_STEP, SoundSource.NEUTRAL, 5f, 0.35f, false);
-        l.playLocalSound(foot.x, foot.y, foot.z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, 5f, 0.4f, false);
+        boolean mech = e instanceof MechEntity;
+        l.playLocalSound(foot.x, foot.y, foot.z, mech ? ModSounds.MECH_STEP.get() : ModSounds.KAIJU_STEP.get(), mech ? SoundSource.NEUTRAL : SoundSource.HOSTILE,
+                6f * Math.max(0.6f, shake), 0.85f + l.getRandom().nextFloat() * 0.25f, false);
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientShake.addFrom(e, foot, shake, 110));
     }
 
@@ -754,12 +1193,13 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     protected void tickDeath() {
         ++deathTime;
         if (!(level() instanceof ServerLevel sl)) return;
-        if (deathTime == 1) ejectPassengers();
+        if (deathTime == 1) { if (getHeldId() >= 0) release(null); ejectPassengers(); }
         if (deathTime % 8 == 0 && deathTime < 50) {
             Vec3 p = TitanUtil.local(this, random.nextInt(30) - 15, 20 + random.nextInt(45), random.nextInt(14) - 7);
             TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, p, 1, 0, 0, 0, 0);
             TitanUtil.particles(sl, ParticleTypes.LARGE_SMOKE, p, 40, 3, 3, 3, 0.1);
-            sl.playSound(null, p.x, p.y, p.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 7f, 0.6f);
+            sl.playSound(null, p.x, p.y, p.z, ModSounds.EXPLOSION.get(), SoundSource.NEUTRAL, 7f, 0.8f);
+            if (deathTime % 16 == 0) sl.playSound(null, p.x, p.y, p.z, ModSounds.MECH_ARMOR_BREAK.get(), SoundSource.NEUTRAL, 6f, 0.7f);
         }
         if (deathTime == 44) ModNetwork.shake(sl, position(), 2f, 180);
         if (deathTime >= 70 && !isRemoved()) {
@@ -779,8 +1219,22 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (!TitanUtil.isTitanDamage(source)) amount *= 0.3f;
             if (getFortified() > 0) amount *= 0.4f;
+            Vec3 from = source.getSourcePosition() != null ? source.getSourcePosition() : source.getEntity() != null ? source.getEntity().position() : null;
+            if (isBlocking() && from != null && inFront(from) && level() instanceof ServerLevel sl) {
+                if (source.getEntity() instanceof KaijuEntity k && source.getDirectEntity() == k && tickCount - blockStart <= PARRY_WINDOW) {
+                    parry(sl, k);                            // guard snapped up right as the blow landed
+                    return false;
+                }
+                amount *= 0.3f;
+                blocked(sl, amount);
+            }
         }
-        return super.hurt(source, amount);
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && level() instanceof ServerLevel && TitanUtil.isTitanDamage(source) && !isBlocking()) {
+            if (amount >= 35 && !isBusy() && getActiveSlot() < 0 && getHeldId() < 0 && getPinned() <= 0) triggerAnim("attack", "hit_react");
+            if (amount >= 20) fx(FightPacket.HIT, 0, (int) amount, 0);
+        }
+        return hurt;
     }
 
     @Override
@@ -798,8 +1252,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             Vec3 c = position();
             TitanUtil.particles(sl, ParticleTypes.CLOUD, c, 100, r / 2, 1, r / 2, 0.25);
             TitanUtil.particles(sl, ParticleTypes.EXPLOSION, c, 6, r / 3, 0.5, r / 3, 0);
-            sl.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 8f, 0.5f);
-            sl.playSound(null, c.x, c.y, c.z, SoundEvents.ANVIL_LAND, SoundSource.NEUTRAL, 8f, 0.3f);
+            sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 8f, 0.6f);
+            sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_STEP.get(), SoundSource.NEUTRAL, 8f, 0.7f);
             ModNetwork.shake(sl, c, Math.min(2f, distance / 10f), 140);
         }
         return false;
@@ -825,8 +1279,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     @Override protected void doPush(Entity e) {}
     @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(32, 8, 32); }
 
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.IRON_GOLEM_DAMAGE; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.IRON_GOLEM_DEATH; }
+    @Override protected SoundEvent getHurtSound(DamageSource s) { return ModSounds.MECH_HURT.get(); }
+    @Override protected SoundEvent getDeathSound() { return ModSounds.MECH_ARMOR_BREAK.get(); }
     @Override protected float getSoundVolume() { return 5f; }
     @Override public float getVoicePitch() { return 0.4f; }
 
@@ -837,6 +1291,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         int[] lo = new int[SLOTS];
         for (int i = 0; i < SLOTS; i++) lo[i] = getWeapon(i).ordinal();
         tag.putIntArray("Loadout", lo);
+        tag.putInt("DamageStage", lastStage);
     }
 
     @Override
@@ -845,17 +1300,19 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         setLivery(tag.getInt("Livery"));
         int[] lo = tag.getIntArray("Loadout");
         if (lo.length == SLOTS) for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], lo[i]);
+        lastStage = tag.contains("DamageStage") ? tag.getInt("DamageStage") : -1;
     }
 
     // ------------------------------------------------------------------ GeckoLib
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 6, this::mainAnim));
+        controllers.add(new AnimationController<>(this, "guard", 4, this::guardAnim));   // upper body layer: guard / hold / pinned
         AnimationController<MechEntity> attack = new AnimationController<>(this, "attack", 3, s -> PlayState.STOP);
         for (WeaponType w : WeaponType.values())
             attack.triggerableAnim(w.anim, RawAnimation.begin().thenPlay(anim(w.anim)));
         attack.triggerableAnim("jump", RawAnimation.begin().thenPlay(anim("jump")));
-        for (String d : new String[]{"dodge_left", "dodge_right", "dodge_back"})
+        for (String d : new String[]{"dodge_left", "dodge_right", "dodge_back", "combo1", "combo2", "combo3", "grab", "throw", "slam_held", "hit_react"})
             attack.triggerableAnim(d, RawAnimation.begin().thenPlay(anim(d)));
         controllers.add(attack);
     }
@@ -871,11 +1328,24 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 state.getController().setAnimationSpeed(Mth.clamp(clientSpeed * 0.8, 0.6, 2.0));
                 return state.setAndContinue(run);
             }
+            if (damageStage() >= 3) {                       // critical: a dragging, uneven gait
+                state.getController().setAnimationSpeed(Mth.clamp(clientSpeed * 1.1, 0.35, 1.6));
+                return state.setAndContinue(limp);
+            }
             state.getController().setAnimationSpeed(Mth.clamp(clientSpeed, 0.35, 2.0));
             return state.setAndContinue(walk);
         }
         state.getController().setAnimationSpeed(1.0);
         return state.setAndContinue(idle);
+    }
+
+    private PlayState guardAnim(AnimationState<MechEntity> state) {
+        if (isDeadOrDying() || isCarried()) return PlayState.STOP;
+        if (getPinned() > 0) return state.setAndContinue(pinnedAnim);
+        if (getHeldId() >= 0) return state.setAndContinue(holdAnim);
+        if (isBlocking()) return state.setAndContinue(blockAnim);
+        if (guardOffTicks < 6) return state.setAndContinue(blockEndAnim);
+        return PlayState.STOP;
     }
 
     @Override

@@ -109,30 +109,79 @@ def build_cockpit():
 def hud_textures():
     d = f"{ASSETS}/textures/gui"
     os.makedirs(d, exist_ok=True)
-    # radar: range rings, cross hairs and bearing ticks (white; tinted in game)
-    R = 128
-    im = Image.new("RGBA", (R, R), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(im)
-    dr.ellipse([1, 1, R - 2, R - 2], fill=(255, 255, 255, 28), outline=(255, 255, 255, 200), width=2)
-    for rr in (42, 21):
-        dr.ellipse([R / 2 - rr, R / 2 - rr, R / 2 + rr, R / 2 + rr], outline=(255, 255, 255, 90), width=1)
-    dr.line([R / 2, 4, R / 2, R - 4], fill=(255, 255, 255, 60)); dr.line([4, R / 2, R - 4, R / 2], fill=(255, 255, 255, 60))
-    for a in range(0, 360, 15):
-        ra = math.radians(a); r0 = 58 if a % 45 else 52
-        dr.line([R / 2 + math.sin(ra) * r0, R / 2 - math.cos(ra) * r0, R / 2 + math.sin(ra) * 62, R / 2 - math.cos(ra) * 62],
-                fill=(255, 255, 255, 170), width=1)
-    im.save(f"{d}/hud_radar.png")
-    # reticle: broken ring with inner ticks
-    S = 64
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(im)
-    for a0 in (20, 110, 200, 290):
-        dr.arc([8, 8, S - 9, S - 9], a0, a0 + 50, fill=(255, 255, 255, 230), width=2)
-    for a in (0, 90, 180, 270):
-        ra = math.radians(a)
-        dr.line([S / 2 + math.cos(ra) * 12, S / 2 + math.sin(ra) * 12, S / 2 + math.cos(ra) * 19, S / 2 + math.sin(ra) * 19],
-                fill=(255, 255, 255, 255), width=2)
-    im.save(f"{d}/hud_reticle.png")
+    # v0.9 HUD art: drawn 4x oversize and filtered down, so every ring and dot is anti-aliased
+    def aa(size, draw_fn, k=4):
+        big = Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0))
+        draw_fn(ImageDraw.Draw(big), size * k)
+        return big.resize((size, size), Image.LANCZOS)
+
+    def radar(d, S):                                   # baked colours: dark glass disc, cyan rings, a soft view cone
+        c = S / 2
+        for i in range(40):                            # disc with a soft edge
+            r = c - 4 - i * 0.6
+            a = int(110 - i * 0.8)
+            d.ellipse([c - r, c - r, c + r, c + r], fill=(6, 22, 20, max(60, a)))
+        cone = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(cone)
+        for i in range(24):                             # forward view cone, fading outwards
+            r = (c - 8) * (1 - i / 24)
+            cd.pieslice([c - r, c - r, c + r, c + r], 240, 300, fill=(93, 255, 207, 3 + i))
+        return cone
+
+    def radar_full():
+        S = 512
+        base = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        d = ImageDraw.Draw(base)
+        cone = radar(d, S)
+        base = Image.alpha_composite(base, cone)
+        d = ImageDraw.Draw(base)
+        c = S / 2
+        d.ellipse([c - (c - 6), c - (c - 6), c + (c - 6), c + (c - 6)], outline=(93, 255, 207, 210), width=7)
+        r2 = (c - 6) * 0.5
+        d.ellipse([c - r2, c - r2, c + r2, c + r2], outline=(93, 255, 207, 70), width=4)
+        d.line([c, 40, c, S - 40], fill=(93, 255, 207, 30), width=3); d.line([40, c, S - 40, c], fill=(93, 255, 207, 30), width=3)
+        for a in range(0, 360, 45):
+            ra = math.radians(a)
+            r0, r1 = c - 30, c - 12
+            d.line([c + math.sin(ra) * r0, c - math.cos(ra) * r0, c + math.sin(ra) * r1, c - math.cos(ra) * r1],
+                   fill=(93, 255, 207, 200 if a == 0 else 110), width=6 if a == 0 else 4)
+        return base.resize((128, 128), Image.LANCZOS)
+    radar_full().save(f"{d}/hud_radar.png")
+
+    def blip(dr, S):                                   # soft dot: bright core, glow falloff (white; tinted in game)
+        c = S / 2
+        for i in range(16):
+            r = c * (1 - i / 16)
+            a = int(40 + 215 * (i / 15) ** 2)
+            dr.ellipse([c - r, c - r, c + r, c + r], fill=(255, 255, 255, a if i > 9 else int(a * 0.5)))
+    aa(16, blip).save(f"{d}/hud_blip.png")
+
+    def ring(dr, S):                                   # QTE timing ring
+        c = S / 2
+        w = S * 0.07
+        dr.ellipse([w, w, S - w, S - w], outline=(255, 255, 255, 255), width=int(w))
+    aa(64, ring).save(f"{d}/hud_ring.png")
+
+    # reticle: four thin arcs and inner ticks
+    def ret(dr, S):
+        c = S / 2
+        for a0 in (25, 115, 205, 295):
+            dr.arc([S * 0.12, S * 0.12, S * 0.88, S * 0.88], a0, a0 + 40, fill=(255, 255, 255, 235), width=int(S * 0.035))
+        for a in (0, 90, 180, 270):
+            ra = math.radians(a)
+            dr.line([c + math.cos(ra) * S * 0.16, c + math.sin(ra) * S * 0.16, c + math.cos(ra) * S * 0.27, c + math.sin(ra) * S * 0.27],
+                    fill=(255, 255, 255, 255), width=int(S * 0.035))
+    aa(64, ret).save(f"{d}/hud_reticle.png")
+
+    # screen-edge vignette (white with alpha; tinted red / cyan / amber in game)
+    V = 256
+    yy, xx = np.mgrid[0:V, 0:V]
+    r = np.sqrt(((xx + 0.5) / V - 0.5) ** 2 * 4 + ((yy + 0.5) / V - 0.5) ** 2 * 4)
+    a = np.clip((r - 0.62) / 0.5, 0, 1) ** 1.6
+    vig = np.zeros((V, V, 4), np.uint8)
+    vig[..., :3] = 255
+    vig[..., 3] = (a * 255).astype(np.uint8)
+    Image.fromarray(vig).save(f"{d}/hud_vignette.png")
     # weapon icons, one 32x32 cell per WeaponType (same order as the enum)
     icons = Image.new("RGBA", (32 * 16, 32), (0, 0, 0, 0))
     W_ = (255, 255, 255, 255)

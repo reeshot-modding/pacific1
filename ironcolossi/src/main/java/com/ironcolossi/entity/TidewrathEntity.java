@@ -47,6 +47,9 @@ public class TidewrathEntity extends KaijuEntity {
     }
 
     @Override public String kaijuId() { return "tidewrath"; }
+    @Override protected int impactTick(String n) { return switch (n) { case "strike" -> 12; case "geyser" -> 28; case "coil" -> 18; case "pulse" -> 10; case "roar" -> 20; default -> -1; }; }
+    @Override protected float roarPitch() { return 1.1f; }
+    @Override protected boolean isGrappleAttack(String n) { return n.equals("coil"); }
     @Override protected BossEvent.BossBarColor barColor() { return BossEvent.BossBarColor.BLUE; }
     @Override protected List<Attack> attacks() { return ATTACKS; }
     @Override protected double footX() { return 0; }
@@ -164,8 +167,5 @@ public class TidewrathEntity extends KaijuEntity {
         }
     }
 
-    @Override protected SoundEvent getAmbientSound() { return SoundEvents.ELDER_GUARDIAN_AMBIENT; }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return SoundEvents.ELDER_GUARDIAN_HURT; }
-    @Override protected SoundEvent getDeathSound() { return SoundEvents.ELDER_GUARDIAN_DEATH; }
     @Override public float getVoicePitch() { return 0.4f; }
 }

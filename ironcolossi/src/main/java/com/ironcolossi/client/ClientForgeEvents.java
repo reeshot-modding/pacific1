@@ -8,9 +8,13 @@ import com.ironcolossi.network.PilotPacket;
 import com.ironcolossi.network.WeaponPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -43,29 +47,43 @@ public class ClientForgeEvents {
         for (int i = 0; i < ModKeys.WEAPONS.length; i++) {
             while (ModKeys.WEAPONS[i].consumeClick()) { if (mech != null) fire(mech, i); }
         }
-        if (mech != null) {
-            // boost while sprint is held and there is energy; regenerate otherwise
-            boolean wantBoost = mc.options.keySprint.isDown() && mc.player.zza > 0;
-            if (wantBoost && mech.boostEnergy > 0) mech.boostEnergy = Math.max(0, mech.boostEnergy - 1.2f);
-            else mech.boostEnergy = Math.min(100, mech.boostEnergy + 0.5f);
-            boolean boosting = wantBoost && mech.boostEnergy > 0;
-            mech.freeLook = ModKeys.FREE_LOOK.isDown();
-            mech.setLockId(TargetLock.id());
-            mech.setBoosting(boosting);
-            if (mc.player.tickCount % 2 == 0)
-                ModNetwork.CHANNEL.sendToServer(PilotPacket.aim(TitanCamera.crosshairTarget(mc, mech), TargetLock.id(), boosting));
-        }
+        FightFx.tick(mc, mech);
+        if (mech != null) MechInput.tick(mc, mech);
+    }
+
+    /** Boost widens the view a little; landed blows and perfect dodges kick it (both eased, never snapping). */
+    @SubscribeEvent
+    public static void fov(ViewportEvent.ComputeFov event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(mc.player.getVehicle() instanceof MechEntity mech)) return;
+        float pt = (float) event.getPartialTick();
+        float ramp = Mth.lerp(pt, mech.boostRampO, mech.boostRamp);
+        event.setFOV(event.getFOV() * (1.0 + 0.08 * ramp) * FightFx.fovKick(pt));
     }
 
     private static void fire(MechEntity mech, int slot) {
         WeaponType w = mech.getWeapon(slot);
         // a piloted mech's movement is simulated on this client, so jumps and dashes are applied here
-        if (w.impulse != WeaponType.Impulse.NONE && mech.getCooldown(slot) == 0 && mech.getActiveSlot() < 0 && mech.onGround()) {
+        if (w.impulse != WeaponType.Impulse.NONE && mech.getCooldown(slot) == 0 && mech.getActiveSlot() < 0 && mech.onGround()
+                && !mech.clientGuard && mech.getHeldId() < 0 && mech.getPinned() <= 0) {
             Vec3 fwd = Vec3.directionFromRotation(0, mech.getYRot());
             if (w.impulse == WeaponType.Impulse.DASH) mech.setDeltaMovement(fwd.scale(3.5).add(0, 0.7, 0));
             else mech.setDeltaMovement(fwd.scale(1.4).add(0, 2.4, 0));
         }
         ModNetwork.CHANNEL.sendToServer(new WeaponPacket(slot));
+    }
+
+    /** While piloting, the vanilla hotbar, hearts, crosshair and mount bar are hidden: the mech HUD replaces them. */
+    @SubscribeEvent
+    public static void hideVanillaHud(RenderGuiOverlayEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !(mc.player.getVehicle() instanceof MechEntity)) return;
+        ResourceLocation id = event.getOverlay().id();
+        for (VanillaGuiOverlay o : new VanillaGuiOverlay[]{VanillaGuiOverlay.HOTBAR, VanillaGuiOverlay.CROSSHAIR, VanillaGuiOverlay.PLAYER_HEALTH,
+                VanillaGuiOverlay.ARMOR_LEVEL, VanillaGuiOverlay.FOOD_LEVEL, VanillaGuiOverlay.AIR_LEVEL, VanillaGuiOverlay.MOUNT_HEALTH,
+                VanillaGuiOverlay.JUMP_BAR, VanillaGuiOverlay.EXPERIENCE_BAR}) {
+            if (o.id().equals(id)) { event.setCanceled(true); return; }
+        }
     }
 
     @SubscribeEvent

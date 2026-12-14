@@ -77,9 +77,14 @@ def mech_anims(name, have):
         return merge({
             "left_leg": {"rotation": l1}, "left_shin": {"rotation": s1}, "left_foot": {"rotation": f1},
             "right_leg": {"rotation": l2}, "right_shin": {"rotation": s2}, "right_foot": {"rotation": f2},
-            "hips": {"position": cyc(Tm, [[0, -1.2, 0], [0, 0.6, 0], [0, -1.2, 0], [0, 0.6, 0]]),
-                     "rotation": cyc(Tm, [[0, 4, 2], Z, [0, -4, -2], Z])},
-            "torso": {"rotation": cyc(Tm, [[lean + 1, -5, -1], [lean, 0, 0], [lean + 1, 5, 1], [lean, 0, 0]])},
+            "hips": {"position": cyc(Tm, [[-0.7, -1.6, 0], [0, 0.7, 0], [0.7, -1.6, 0], [0, 0.7, 0]]),
+                     "rotation": cyc(Tm, [[0, 4, 3], Z, [0, -4, -3], Z])},
+            "torso": {"rotation": cyc(Tm, [[lean + 1.5, -6, -1.5], [lean, 0, 0], [lean + 1.5, 6, 1.5], [lean, 0, 0]])},
+            "head": {"rotation": cyc(Tm, [[-1, 5, 1], Z, [-1, -5, -1], Z])},
+            "left_shoulder": {"rotation": cyc(Tm, [[0, 0, -2], [0, 0, 1], [0, 0, 2], [0, 0, 1]])},
+            "right_shoulder": {"rotation": cyc(Tm, [[0, 0, -2], [0, 0, -1], [0, 0, 2], [0, 0, -1]])},
+            "left_pod": {"rotation": cyc(Tm, [[-4, 0, 0], [1, 0, 0], [-4, 0, 0], [1, 0, 0]])},
+            "right_pod": {"rotation": cyc(Tm, [[-4, 0, 0], [1, 0, 0], [-4, 0, 0], [1, 0, 0]])},
             "left_arm": {"rotation": cyc(Tm, [[arm, 0, -3], [0, 0, -3], [-arm, 0, -3], [0, 0, -3]])},
             "right_arm": {"rotation": cyc(Tm, [[-arm, 0, 3], [0, 0, 3], [arm, 0, 3], [0, 0, 3]])},
             "left_forearm": {"rotation": cyc(Tm, [[-10, 0, 0], [-20, 0, 0]])},
@@ -137,6 +142,128 @@ def mech_anims(name, have):
     A["dodge_left"] = dodge(1, False)
     A["dodge_right"] = dodge(-1, False)
     A["dodge_back"] = dodge(0, True)
+
+    # ------------------------------------------------------------------ v0.9 melee, guard, grab and reactions
+    def fist(side, t0, t1, end, rest=0.35):
+        return hand(side, [(0, rest), (t0, 1), (t1, 1), (end, rest)])
+
+    A["combo1"] = anim(0.7, False, merge({                       # left jab
+        "left_arm": {"rotation": [(0, Z), (0.15, [15, 0, -12]), (0.35, [-92, -8, 4]), (0.45, [-88, -6, 4]), (0.7, Z)]},
+        "left_forearm": {"rotation": [(0, Z), (0.15, [-75, 0, 0]), (0.35, [-8, 0, 0]), (0.45, [-12, 0, 0]), (0.7, Z)]},
+        "right_arm": {"rotation": [(0, Z), (0.15, [-30, 0, 10]), (0.45, [-25, 0, 8]), (0.7, Z)]},
+        "right_forearm": {"rotation": [(0, Z), (0.15, [-85, 0, 0]), (0.45, [-80, 0, 0]), (0.7, Z)]},
+        "torso": {"rotation": [(0, Z), (0.15, [2, -14, 0]), (0.35, [6, 18, 0]), (0.45, [5, 14, 0]), (0.7, Z)]},
+        "head": {"rotation": [(0, Z), (0.15, [0, 10, 0]), (0.35, [-2, -14, 0]), (0.7, Z)]},
+        "hips": {"rotation": [(0, Z), (0.35, [0, 6, 0]), (0.7, Z)], "position": [(0, Z), (0.35, [0, -1.2, -1]), (0.7, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.35, [-12, 0, 0]), (0.7, Z)]}, "left_shin": {"rotation": [(0, Z), (0.35, [10, 0, 0]), (0.7, Z)]},
+        "right_leg": {"rotation": [(0, Z), (0.35, [8, 0, 0]), (0.7, Z)]}, "right_shin": {"rotation": [(0, Z), (0.35, [8, 0, 0]), (0.7, Z)]}},
+        fist("left", 0.1, 0.5, 0.7), fist("right", 0.15, 0.55, 0.7)), have)
+    A["combo2"] = anim(0.75, False, merge({                      # right cross, the whole body turning into it
+        "right_arm": {"rotation": [(0, Z), (0.15, [18, 0, 12]), (0.35, [-95, 10, -4]), (0.47, [-90, 8, -4]), (0.75, Z)]},
+        "right_forearm": {"rotation": [(0, Z), (0.15, [-80, 0, 0]), (0.35, [-6, 0, 0]), (0.47, [-10, 0, 0]), (0.75, Z)]},
+        "left_arm": {"rotation": [(0, [-40, 0, -6]), (0.15, [-35, 0, -12]), (0.47, [-30, 0, -10]), (0.75, Z)]},
+        "left_forearm": {"rotation": [(0, [-30, 0, 0]), (0.15, [-90, 0, 0]), (0.47, [-85, 0, 0]), (0.75, Z)]},
+        "torso": {"rotation": [(0, [6, 14, 0]), (0.15, [3, 18, 0]), (0.35, [8, -22, 0]), (0.47, [7, -18, 0]), (0.75, Z)]},
+        "head": {"rotation": [(0, Z), (0.15, [0, -10, 0]), (0.35, [-2, 16, 0]), (0.75, Z)]},
+        "hips": {"rotation": [(0, Z), (0.35, [0, -8, 0]), (0.75, Z)], "position": [(0, Z), (0.35, [0, -1.6, -1.2]), (0.75, Z)]},
+        "right_leg": {"rotation": [(0, Z), (0.35, [-10, 0, 0]), (0.75, Z)]}, "right_shin": {"rotation": [(0, Z), (0.35, [12, 0, 0]), (0.75, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.35, [10, 0, 0]), (0.75, Z)]}},
+        fist("right", 0.1, 0.55, 0.75), fist("left", 0.05, 0.6, 0.75)), have)
+    A["combo3"] = anim(1.2, False, merge({                       # rising uppercut finisher
+        "right_arm": {"rotation": [(0, Z), (0.4, [32, 0, 12]), (0.65, [-165, 8, -6]), (0.85, [-158, 6, -6]), (1.2, Z)]},
+        "right_forearm": {"rotation": [(0, Z), (0.4, [-100, 0, 0]), (0.65, [-30, 0, 0]), (0.85, [-38, 0, 0]), (1.2, Z)]},
+        "left_arm": {"rotation": [(0, Z), (0.4, [-45, 0, -12]), (0.85, [-40, 0, -10]), (1.2, Z)]},
+        "left_forearm": {"rotation": [(0, Z), (0.4, [-95, 0, 0]), (0.85, [-90, 0, 0]), (1.2, Z)]},
+        "torso": {"rotation": [(0, Z), (0.4, [16, -24, 0]), (0.65, [-16, 20, 0]), (0.85, [-12, 16, 0]), (1.2, Z)]},
+        "head": {"rotation": [(0, Z), (0.4, [6, 14, 0]), (0.65, [-18, -8, 0]), (1.2, Z)]},
+        "hips": {"position": [(0, Z), (0.4, [0, -3.2, 0]), (0.65, [0, 1.2, -1.8]), (0.85, [0, 0.6, -1.5]), (1.2, Z)],
+                 "rotation": [(0, Z), (0.4, [0, -8, 0]), (0.65, [0, 10, 0]), (1.2, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.4, [-26, 0, -3]), (0.65, [-14, 0, -3]), (1.2, Z)]},
+        "left_shin": {"rotation": [(0, Z), (0.4, [38, 0, 0]), (0.65, [12, 0, 0]), (1.2, Z)]},
+        "right_leg": {"rotation": [(0, Z), (0.4, [-8, 0, 3]), (0.65, [14, 0, 3]), (1.2, Z)]},
+        "right_shin": {"rotation": [(0, Z), (0.4, [30, 0, 0]), (0.65, [6, 0, 0]), (1.2, Z)]},
+        "left_pod": {"rotation": [(0, Z), (0.65, [-8, 0, 0]), (1.2, Z)]}, "right_pod": {"rotation": [(0, Z), (0.65, [-8, 0, 0]), (1.2, Z)]}},
+        fist("right", 0.2, 0.95, 1.2), fist("left", 0.2, 0.95, 1.2)), have)
+
+    guard = {"left_arm": [-32, 0, 30], "right_arm": [-32, 0, -30], "left_forearm": [-122, 0, 0], "right_forearm": [-122, 0, 0],
+             "torso": [8, 0, 0], "head": [12, 0, 0]}
+    breathe = lambda v, d: cyc(1.2, [v, [v[0] + d, v[1], v[2]]])
+    A["block"] = anim(1.2, True, merge({b: {"rotation": breathe(v, 1.5 if "arm" in b else 0.8)} for b, v in guard.items()},
+                                       hand("left", cyc(1.2, [1.0])), hand("right", cyc(1.2, [1.0]))), have)
+    A["block_end"] = anim(0.3, False, merge({b: {"rotation": [(0, v), (0.3, Z)]} for b, v in guard.items()},
+                                            hand("left", [(0, 1), (0.3, 0.35)]), hand("right", [(0, 1), (0.3, 0.35)])), have)
+
+    holdp = {"left_arm": [-84, 0, -16], "right_arm": [-84, 0, 16], "left_forearm": [-12, 0, 0], "right_forearm": [-12, 0, 0],
+             "torso": [-8, 0, 0], "head": [-6, 0, 0]}
+    def jitter(v, amp):
+        return [(0, v), (0.4, [v[0] + amp, v[1], v[2] + amp * 0.5]), (0.8, [v[0] - amp * 0.5, v[1], v[2] - amp * 0.5]),
+                (1.2, [v[0] + amp * 0.7, v[1], v[2]]), (1.6, v)]
+    A["hold"] = anim(1.6, True, merge({b: {"rotation": jitter(v, 2.0 if "arm" in b else 1.0)} for b, v in holdp.items()},
+                                      hand("left", cyc(1.6, [0.95])), hand("right", cyc(1.6, [0.95]))), have)
+    A["grab"] = anim(0.6, False, merge({
+        "left_arm": {"rotation": [(0, Z), (0.25, [-85, 0, -30]), (0.38, [-84, 0, -18]), (0.6, holdp["left_arm"])]},
+        "right_arm": {"rotation": [(0, Z), (0.25, [-85, 0, 30]), (0.38, [-84, 0, 18]), (0.6, holdp["right_arm"])]},
+        "left_forearm": {"rotation": [(0, Z), (0.25, [-10, 0, 0]), (0.6, holdp["left_forearm"])]},
+        "right_forearm": {"rotation": [(0, Z), (0.25, [-10, 0, 0]), (0.6, holdp["right_forearm"])]},
+        "torso": {"rotation": [(0, Z), (0.25, [14, 0, 0]), (0.38, [10, 0, 0]), (0.6, holdp["torso"])]},
+        "hips": {"position": [(0, Z), (0.25, [0, -2.5, -1]), (0.6, [0, -1.6, 0])]}},
+        hand("left", [(0, 0.35), (0.2, 0.0), (0.36, 1.0), (0.6, 0.95)]), hand("right", [(0, 0.35), (0.2, 0.0), (0.36, 1.0), (0.6, 0.95)])), have)
+    A["throw"] = anim(0.8, False, merge({
+        "left_arm": {"rotation": [(0, holdp["left_arm"]), (0.25, [-125, -20, -10]), (0.45, [-55, 15, -5]), (0.8, Z)]},
+        "right_arm": {"rotation": [(0, holdp["right_arm"]), (0.25, [-125, 20, 10]), (0.45, [-55, -15, 5]), (0.8, Z)]},
+        "left_forearm": {"rotation": [(0, holdp["left_forearm"]), (0.25, [-50, 0, 0]), (0.45, [-5, 0, 0]), (0.8, Z)]},
+        "right_forearm": {"rotation": [(0, holdp["right_forearm"]), (0.25, [-50, 0, 0]), (0.45, [-5, 0, 0]), (0.8, Z)]},
+        "torso": {"rotation": [(0, holdp["torso"]), (0.25, [-16, -18, 0]), (0.45, [24, 14, 0]), (0.6, [18, 10, 0]), (0.8, Z)]},
+        "hips": {"position": [(0, [0, -1.6, 0]), (0.25, [0, -2.2, 1]), (0.45, [0, -3.2, -1.8]), (0.8, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.25, [4, 0, 0]), (0.45, [-24, 0, 0]), (0.8, Z)]},
+        "left_shin": {"rotation": [(0, Z), (0.45, [28, 0, 0]), (0.8, Z)]},
+        "right_leg": {"rotation": [(0, Z), (0.45, [16, 0, 0]), (0.8, Z)]}},
+        hand("left", [(0, 0.95), (0.4, 1.0), (0.47, 0.0), (0.8, 0.35)]), hand("right", [(0, 0.95), (0.4, 1.0), (0.47, 0.0), (0.8, 0.35)])), have)
+    A["slam_held"] = anim(1.0, False, merge({
+        "left_arm": {"rotation": [(0, holdp["left_arm"]), (0.3, [-168, 0, -12]), (0.55, [-45, 0, -10]), (0.75, [-42, 0, -10]), (1.0, Z)]},
+        "right_arm": {"rotation": [(0, holdp["right_arm"]), (0.3, [-168, 0, 12]), (0.55, [-45, 0, 10]), (0.75, [-42, 0, 10]), (1.0, Z)]},
+        "left_forearm": {"rotation": [(0, holdp["left_forearm"]), (0.3, [-20, 0, 0]), (0.55, [-5, 0, 0]), (1.0, Z)]},
+        "right_forearm": {"rotation": [(0, holdp["right_forearm"]), (0.3, [-20, 0, 0]), (0.55, [-5, 0, 0]), (1.0, Z)]},
+        "torso": {"rotation": [(0, holdp["torso"]), (0.3, [-16, 0, 0]), (0.55, [34, 0, 0]), (0.75, [30, 0, 0]), (1.0, Z)]},
+        "head": {"rotation": [(0, Z), (0.3, [-20, 0, 0]), (0.55, [20, 0, 0]), (1.0, Z)]},
+        "hips": {"position": [(0, [0, -1.6, 0]), (0.3, [0, 1.2, 0]), (0.55, [0, -4.8, -1]), (0.75, [0, -4.2, -1]), (1.0, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.55, [-30, 0, -5]), (1.0, Z)]}, "right_leg": {"rotation": [(0, Z), (0.55, [-22, 0, 5]), (1.0, Z)]},
+        "left_shin": {"rotation": [(0, Z), (0.55, [45, 0, 0]), (1.0, Z)]}, "right_shin": {"rotation": [(0, Z), (0.55, [38, 0, 0]), (1.0, Z)]}},
+        hand("left", [(0, 0.95), (0.55, 1.0), (0.6, 0.1), (1.0, 0.35)]), hand("right", [(0, 0.95), (0.55, 1.0), (0.6, 0.1), (1.0, 0.35)])), have)
+    A["hit_react"] = anim(0.6, False, merge({
+        "torso": {"rotation": [(0, Z), (0.08, [-14, 10, 5]), (0.25, [-6, 4, 2]), (0.6, Z)]},
+        "head": {"rotation": [(0, Z), (0.08, [-18, 14, 0]), (0.3, [-6, 4, 0]), (0.6, Z)]},
+        "left_arm": {"rotation": [(0, Z), (0.08, [12, 0, -20]), (0.3, [4, 0, -8]), (0.6, Z)]},
+        "right_arm": {"rotation": [(0, Z), (0.08, [12, 0, 20]), (0.3, [4, 0, 8]), (0.6, Z)]},
+        "hips": {"position": [(0, Z), (0.08, [0, -1.8, 1.8]), (0.3, [0, -0.8, 0.8]), (0.6, Z)]},
+        "left_leg": {"rotation": [(0, Z), (0.1, [10, 0, 0]), (0.6, Z)]}, "left_shin": {"rotation": [(0, Z), (0.1, [14, 0, 0]), (0.6, Z)]}},
+        hand("left", [(0, 0.35), (0.08, 0.0), (0.6, 0.35)]), hand("right", [(0, 0.35), (0.08, 0.0), (0.6, 0.35)])), have)
+    A["pinned"] = anim(0.9, True, merge({
+        "torso": {"rotation": cyc(0.9, [[6, 12, 3], [8, -4, 0], [6, -12, -3], [8, 4, 0]])},
+        "head": {"rotation": cyc(0.9, [[8, -10, 0], [10, 0, 0], [8, 10, 0], [10, 0, 0]])},
+        "left_arm": {"rotation": cyc(0.9, [[-72, 0, -26], [-66, 0, -14], [-74, 0, -22], [-64, 0, -12]])},
+        "right_arm": {"rotation": cyc(0.9, [[-64, 0, 12], [-74, 0, 22], [-66, 0, 14], [-72, 0, 26]])},
+        "left_forearm": {"rotation": cyc(0.9, [[-50, 0, 0], [-30, 0, 0]])}, "right_forearm": {"rotation": cyc(0.9, [[-30, 0, 0], [-50, 0, 0]])},
+        "hips": {"position": cyc(0.9, [[0, -2.2, 0.6], [0, -1.8, 0.3]])},
+        "left_leg": {"rotation": cyc(0.9, [[-14, 0, -4], [-10, 0, -4]])}, "right_leg": {"rotation": cyc(0.9, [[10, 0, 4], [14, 0, 4]])},
+        "left_shin": {"rotation": cyc(0.9, [[20, 0, 0]])}, "right_shin": {"rotation": cyc(0.9, [[12, 0, 0]])}},
+        hand("left", cyc(0.9, [1.0])), hand("right", cyc(0.9, [1.0]))), have)
+    # critical damage: the right leg drags, the body lists to the right, the right arm hangs
+    Tl = 3.0
+    l1, s1, f1 = leg_cycle(Tl, 0, 24, 50)
+    A["limp"] = anim(Tl, True, merge({
+        "left_leg": {"rotation": l1}, "left_shin": {"rotation": s1}, "left_foot": {"rotation": f1},
+        "right_leg": {"rotation": cyc(Tl, [[10, 0, 4], [4, 0, 4], [-10, 0, 4], [2, 0, 4]])},
+        "right_shin": {"rotation": cyc(Tl, [[6, 0, 0], [8, 0, 0], [10, 0, 0], [6, 0, 0]])},
+        "right_foot": {"rotation": cyc(Tl, [[-14, 0, 0], [-10, 0, 0], [0, 0, 0], [-10, 0, 0]])},
+        "hips": {"position": cyc(Tl, [[0.8, -1.4, 0], [0, 0.4, 0], [-1.0, -2.8, 0], [0, -0.6, 0]]),
+                 "rotation": cyc(Tl, [[0, 3, 2], [0, 0, 0], [0, -3, -5], [0, 0, -2]])},
+        "torso": {"rotation": cyc(Tl, [[5, -4, -3], [4, 0, -4], [7, 4, -7], [4, 0, -4]])},
+        "head": {"rotation": cyc(Tl, [[4, 4, 3], [2, 0, 3], [6, -4, 5], [2, 0, 3]])},
+        "left_arm": {"rotation": cyc(Tl, [[16, 0, -5], [0, 0, -5], [-16, 0, -5], [0, 0, -5]])},
+        "right_arm": {"rotation": cyc(Tl, [[8, 0, 9], [9, 0, 10]])}, "right_forearm": {"rotation": cyc(Tl, [[-6, 0, 0]])},
+        "left_forearm": {"rotation": cyc(Tl, [[-14, 0, 0], [-22, 0, 0]])}},
+        hand("left", cyc(Tl, [0.5])), hand("right", cyc(Tl, [0.15]))), have)
 
     fistL = lambda t0, t1, end: hand("left", [(0, 0.3), (t0, 1), (t1, 1), (end, 0.3)])
     fistR = lambda t0, t1, end: hand("right", [(0, 0.3), (t0, 1), (t1, 1), (end, 0.3)])

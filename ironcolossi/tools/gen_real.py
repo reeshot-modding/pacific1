@@ -500,7 +500,7 @@ def _pack(cubes, D, max_w):
     return pos, th
 
 
-def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4, stages=None, shader=None):
+def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4, stages=None, shader=None, overlays=None):
     """shader: optional fn(mat, P, N, U, V, FW, FH, CI, pal, ao) -> (rgb, glow); FW/FH are the face size in model px
     and CI the cube index, so hard-surface skins can lay out panel lines and worn edges per face.
     stages: optional fn(mat, P, N, ao, col, glow, pal) -> list of RGBA arrays (one per extra texture variant),
@@ -545,6 +545,7 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4,
             b["FW"].append(np.full(len(u), fw_px)); b["FH"].append(np.full(len(u), fh_px)); b["CI"].append(np.full(len(u), ci))
             b["X"].append(px + ii.ravel()); b["Y"].append(py + jj.ravel())
     variants = None
+    overlay_imgs = None
     for mat, b in batches.items():
         P = np.concatenate(b["P"]); N = np.concatenate(b["N"])
         ao = occ.ao(P, N)
@@ -556,6 +557,12 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4,
         X = np.concatenate(b["X"]); Y = np.concatenate(b["Y"])
         rgb[Y, X] = col
         glow[Y, X] = gl
+        if overlays is not None:
+            ov = overlays(mat, P, N, ao, col, gl, pal)
+            if overlay_imgs is None:
+                overlay_imgs = [np.zeros((th, tw, 4), np.uint8) for _ in ov]
+            for v, o in zip(overlay_imgs, ov):
+                v[Y, X] = np.clip(o, 0, 255).astype(np.uint8)
         if stages is not None:
             outs = stages(mat, P, N, ao, col, gl, pal)
             if variants is None:
@@ -579,6 +586,10 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4,
     gl = np.dstack([rgb8, (glow * 255).astype(np.uint8)])
     gl[~glow] = 0
     Image.fromarray(gl).save(f"{ASSETS}/textures/entity/{name}_glowmask.png")
+    if overlay_imgs is not None:
+        for i, v in enumerate(overlay_imgs, 1):
+            v[v[..., 3] < 128] = 0
+            Image.fromarray(v).save(f"{ASSETS}/textures/entity/{name}_damage{i}.png", optimize=False, compress_level=9)
     if variants is not None:
         for i, v in enumerate(variants, 1):
             for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):     # bleed into padding like the base texture
