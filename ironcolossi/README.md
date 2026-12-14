@@ -1,41 +1,83 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.2.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.3.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
 
 ## What's in it
 
-Everything is drawn as Minecraft-style block tiles: plates, bricks, vents, glowing lamps, scaled hide.
-Each model pixel is one 16x16 block tile.
+Everything is drawn as Minecraft-style block tiles, one 16x16 tile per model pixel. All titans are original designs.
+Each one has 130-190 parts: jointed fingers, pistons, layered armour, teeth and spines.
 
-**Four pilotable mechs** (all about 80 blocks tall, original designs). Each one is deployed with its own Core item.
+### Mechs (about 80 blocks tall)
+Each mech is deployed with its own Core item. These are the default loadouts; you can change them inside the mech.
 
-| Mech | Style | Weapons (Z / X / C / V / B) |
+| Mech | Style | Default weapons (Z / X / C / V / B) |
 |---|---|---|
 | Bastion Warden | balanced, sandstone + orange | Hammer Fist, Plasma Lance, Arc Blade, Hornet Missiles, Quake Stomp |
-| Ironroot Goliath | slow super-heavy, mossy stone + brass | Hammer Fist, Seismic Slam, Flak Barrage, Quake Stomp, Fortify (60% damage reduction for 10s) |
-| Skylance | fast and light, white quartz + violet | Twin Blades, Lance Burst, Jet Dash, Hornet Missiles, Sky Leap |
+| Ironroot Goliath | slow super-heavy, mossy stone + brass | Hammer Fist, Seismic Slam, Flak Barrage, Quake Stomp, Fortify |
+| Skylance | fast and light, quartz + violet | Twin Blades, Lance Burst, Jet Dash, Hornet Missiles, Sky Leap |
 | Emberclad | brawler, nether brick + magma | Hammer Fist, Flamethrower, Magma Mortar, Inferno Burst, Quake Stomp |
 
-**Controls**
+### Kaiju (boss monsters with boss bars)
+The **Abyssal Lure** summons a random one. Each also has a spawn egg.
+
+| Kaiju | What it does |
+|---|---|
+| Gravemaw | Hunched crystal-backed brute: claws, bite, 360° tail sweep, acid barrage, roar, charge |
+| Cragback | Quadruped with a crystal rock shell: tusk gore, club-tail swing, rearing slam, crystal eruptions under its target, shard volley, bulldozer charge |
+| Skyreaver | Huge storm-winged flyer: circles high above, then dives, blasts a wing gale, breathes a lightning beam, rakes with its talons, shrieks |
+
+### Piloting controls
 
 | Key | Action |
 |---|---|
-| R | Board the nearest empty mech (within 48 blocks) |
-| Right-click | Board a mech |
-| Sneak | Get out (you're set down on the ground with Slow Falling) |
-| W / S | Walk. A/D strafe slowly, and the hull turns toward where you look |
-| Z X C V B | The mech's five weapons. They hit whatever is under your crosshair, in either camera view |
-| G | Switch between the chase camera and the cockpit view |
-| Mouse wheel | Zoom the chase camera in and out |
+| R | Pilot the nearest empty mech |
+| Right-click mech | Pilot it |
+| I | Go inside the mech (from the ground or the cockpit), or leave the interior |
+| Sneak + right-click mech | Go inside it |
+| Sneak | Get out to the ground |
+| W A S D | Walk. Mechs speed up and slow down with momentum |
+| Ctrl (sprint) | Boost, which drains the boost meter |
+| Space (hold, release) | Charge and fire jump-jets. Landing from height causes a shockwave |
+| Left Alt (hold) | Free look: look around without turning the hull |
+| Y | Lock on to the kaiju nearest your crosshair. Press again to cycle; past the last kaiju it unlocks |
+| Z X C V B | Weapons |
+| G | Chase camera / cockpit view |
+| Mouse wheel | Zoom the chase camera |
 
-- The chase camera turns on automatically when you board. It stays out of terrain, and your old camera comes back when you get out.
-- Titans are solid: you can't walk into them, and you can stand on them.
-- Repair a mech by right-clicking it with an iron block (+80 HP) or a netherite ingot (full repair).
+When locked on, the hull turns to face the target and every weapon aims at it automatically, leading moving targets. Missiles home in on it.
 
-**Gravemaw** (boss monster, about 85 blocks tall, 1024 HP, boss bar)
-- Summon it with the **Abyssal Lure**, or use the spawn egg.
-- Attacks: claw swipe, crushing bite, 360° tail sweep, acid barrage, shockwave roar, charge.
+### HUD
+- Compass strip with kaiju bearings
+- Hull, speed, altitude and boost panel
+- Weapon rack with cooldowns
+- Radar (300 m)
+- Lock-on brackets that follow the target, with an off-screen arrow when it's out of view
+- Target health panel
+- Hull-critical and proximity warnings
+
+### Mech interiors
+Each mech has its own two-deck interior, inside a separate pocket dimension:
+- **Lower deck:** airlock with the exit **Hatch**, engine room with the reactor, and armory with the **Loadout Console**.
+- **Upper deck:** quarters/workshop with the **Paint Console** and **Status Console**, and the cockpit with the **Pilot Seat** and viewport.
+
+Each mech's interior is themed to match it. Everything inside the hull can be broken and rebuilt, so you can decorate it however you like.
+
+The consoles:
+- **Loadout Console:** fit any weapon to any of the five slots.
+- **Paint Console:** right-click cycles through 7 paint schemes; sneak-click goes backwards.
+- **Status Console:** shows hull, position, loadout and the nearest kaiju.
+
+If the mech is destroyed while you're inside, you get ejected next to the wreck.
+
+### Hangars
+Two-bay hangars (150 x 64 blocks, 104 tall) generate in plains, savanna, desert, taiga, snowy plains, meadow and badlands. Each has:
+- two parked mechs
+- gantries at four heights, with boarding bridges at cockpit height
+- overhead cranes
+- a control room with loot chests
+
+The **Hangar Kit** item builds one in front of you.
 
 ## How to build it
 
@@ -47,7 +89,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.2.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.3.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.

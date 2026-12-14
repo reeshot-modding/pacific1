@@ -133,8 +133,8 @@ public final class InteriorBuilder {
             set(-8, 1, 25, Blocks.GRINDSTONE.defaultBlockState());
             for (int z = 21; z <= 24; z++) { set(4, 1, z, Blocks.BARREL.defaultBlockState()); set(5, 1, z, Blocks.BARREL.defaultBlockState()); set(4, 2, z, Blocks.BARREL.defaultBlockState()); }
             // stairs up to the upper deck (along x = 7..8, rising toward the front)
-            fill(6, 7, 26, 9, 7, 33, air);
-            for (int i = 0; i < 6; i++) {
+            fill(7, 7, 26, 8, 7, 32, air);
+            for (int i = 0; i < 7; i++) {
                 BlockState st = t.stairs().setValue(StairBlock.FACING, Direction.SOUTH);
                 set(7, 1 + i, 27 + i, st); set(8, 1 + i, 27 + i, st);
                 fill(7, 0, 27 + i, 8, i, 27 + i, t.floor2());
