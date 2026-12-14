@@ -19,7 +19,7 @@ public final class MechParts {
     private MechParts() {}
 
     public static String[] variants(int slot) {
-        return switch (slot) { case HEAD -> HEADS; case TORSO -> TORSOS; case ARMS -> ARMS; default -> LEGS; };
+        return switch (slot) { case HEAD -> HEADS; case TORSO -> TORSOS; case ARMS -> MechPartsData.ARMS; default -> MechPartsData.LEGS; };
     }
 
     public static int count(int slot) { return variants(slot).length; }

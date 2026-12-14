@@ -181,7 +181,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
 
     // ------------------------------------------------------------------ v0.10 custom parts and lost arms
     public boolean isCustom() { return MechParts.CUSTOM_ID.equals(spec.id()); }
-    public int getParts() { return entityData.get(PARTS); }
+    public int getBuild() { return entityData.get(PARTS); }
 
     /** Fit a build (server): new spec, new hull size, full repair. */
     public void setParts(int packed, String name) {
@@ -195,7 +195,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     }
 
     private void refreshSpec() {
-        if (isCustom()) spec = MechParts.spec(getParts(), getCustomName() != null ? getCustomName().getString() : null);
+        if (isCustom()) spec = MechParts.spec(getBuild(), getCustomName() != null ? getCustomName().getString() : null);
     }
 
     @Override
@@ -205,9 +205,9 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     }
 
     /** Station preview (client-side dummy): show a build without any server round trip. */
-    public void previewParts(int packed) { if (getParts() != packed) entityData.set(PARTS, packed); }
+    public void previewParts(int packed) { if (getBuild() != packed) entityData.set(PARTS, packed); }
 
-    public float meleeMultiplier() { return isCustom() ? MechParts.melee(getParts()) : 1f; }
+    public float meleeMultiplier() { return isCustom() ? MechParts.melee(getBuild()) : 1f; }
 
     public int getLost() { return entityData.get(LOST); }
     public boolean armLost(int side) { return (getLost() & (1 << side)) != 0; }
@@ -664,7 +664,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.set(CLINCH_HITS, 0);
         k.setHeldBy(this);
         holdTicks = 0;
-        holdLimit = (k.isEnraged() ? 60 : 80) + (isCustom() ? MechParts.grip(getParts()) : 0);
+        holdLimit = (k.isEnraged() ? 60 : 80) + (isCustom() ? MechParts.grip(getBuild()) : 0);
         holdAction = 0;
         triggerAnim("attack", "grab");
         entityData.set(COUNTER, COUNTER_TICKS);
@@ -795,7 +795,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 entityData.set(CLINCH_HITS, 0);
                 k.setHeldBy(this);
                 holdTicks = 0;
-                holdLimit = (k.isEnraged() ? 50 : 70) + (isCustom() ? MechParts.grip(getParts()) : 0);
+                holdLimit = (k.isEnraged() ? 50 : 70) + (isCustom() ? MechParts.grip(getBuild()) : 0);
                 holdAction = 0;
                 Vec3 c = TitanUtil.local(this, 0, spec.shoulderY() - 6, -spec.reach() * 0.7);
                 sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_GRAB.get(), SoundSource.NEUTRAL, 7f, 0.9f);
@@ -1528,7 +1528,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                     parry(sl, k);                            // guard snapped up right as the blow landed
                     return false;
                 }
-                float through = isCustom() ? MechParts.guard(getParts()) : 0.3f;
+                float through = isCustom() ? MechParts.guard(getBuild()) : 0.3f;
                 amount *= armsLeft() == 2 ? through : Math.min(1f, through * 2f);
                 blocked(sl, amount);
             }
@@ -1596,7 +1596,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         for (int i = 0; i < SLOTS; i++) lo[i] = getWeapon(i).ordinal();
         tag.putIntArray("Loadout", lo);
         tag.putInt("DamageStage", lastStage);
-        tag.putInt("Parts", getParts());
+        tag.putInt("Parts", getBuild());
         tag.putInt("LostArms", getLost());
         saveNpc(tag);
     }

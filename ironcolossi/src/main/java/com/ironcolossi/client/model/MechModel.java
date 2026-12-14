@@ -64,7 +64,7 @@ public class MechModel extends GeoModel<MechEntity> {
         super.setCustomAnimations(mech, instanceId, state);
         int stage = mech.damageStage();
         if (mech.isCustom()) {
-            int parts = mech.getParts();
+            int parts = mech.getBuild();
             String[] sel = {MechParts.variants(0)[MechParts.get(parts, 0)], MechParts.variants(1)[MechParts.get(parts, 1)],
                     MechParts.variants(2)[MechParts.get(parts, 2)], MechParts.variants(3)[MechParts.get(parts, 3)]};
             for (PartBone pb : partBones())
