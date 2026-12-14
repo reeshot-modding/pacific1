@@ -50,6 +50,9 @@ public class ModItems {
     public static final RegistryObject<Item> KAIJU_CRYSTAL = ITEMS.register("kaiju_crystal", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final RegistryObject<Item> KAIJU_HIDE = ITEMS.register("kaiju_hide", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> KAIJU_HEART = ITEMS.register("kaiju_heart", () -> new Item(new Item.Properties().rarity(Rarity.RARE).fireResistant()));
+    /** Calls a mech you have piloted; it arrives slung under an airlift formation. */
+    public static final RegistryObject<Item> AIRLIFT_BEACON = ITEMS.register("airlift_beacon",
+            () -> new com.ironcolossi.item.AirliftBeaconItem(new Item.Properties().rarity(Rarity.UNCOMMON)));
     // carved from kaiju carcasses
     public static final RegistryObject<Item> KAIJU_MEAT = ITEMS.register("kaiju_meat", () -> new Item(new Item.Properties()
             .food(new FoodProperties.Builder().nutrition(5).saturationMod(0.3f).meat()

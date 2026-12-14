@@ -86,6 +86,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private static final EntityDataAccessor<Integer> LIVERY = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> BOOSTING = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LOCK = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** True while an airlift formation is carrying this mech on its cables. */
+    private static final EntityDataAccessor<Boolean> CARRIED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final MechSpec spec;
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -149,6 +151,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(LIVERY, 0);
         entityData.define(BOOSTING, false);
         entityData.define(LOCK, -1);
+        entityData.define(CARRIED, false);
     }
 
     public int getCooldown(int slot) { return entityData.get(COOLDOWN[slot]); }
@@ -204,9 +207,37 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         return getPassengers().isEmpty() && passenger instanceof Player;
     }
 
+    public boolean isCarried() { return entityData.get(CARRIED); }
+
+    /** Hooked onto (or released from) an airlift: no gravity, no walking, no boarding while it hangs. */
+    public void setCarried(boolean carried) {
+        if (carried != isCarried()) entityData.set(CARRIED, carried);
+        setNoGravity(carried);
+        if (carried) {
+            setDeltaMovement(Vec3.ZERO);
+            fallDistance = 0;
+        }
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (isCarried()) {
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
+        super.travel(input);
+    }
+
+    @Override
+    public void die(net.minecraft.world.damagesource.DamageSource source) {
+        super.die(source);
+        if (level() instanceof ServerLevel sl) com.ironcolossi.world.MechDirectory.get(sl.getServer()).remove(getUUID());
+    }
+
     public void board(Player player) {
-        if (isVehicle() || !isAlive() || level().isClientSide) return;
+        if (isVehicle() || !isAlive() || level().isClientSide || isCarried()) return;
         player.startRiding(this);
+        com.ironcolossi.world.MechDirectory.get(((ServerLevel) level()).getServer()).recordPilot(this, player);
         Vec3 c = cockpit();
         level().playSound(null, c.x, c.y, c.z, SoundEvents.BEACON_ACTIVATE, SoundSource.NEUTRAL, 3f, 0.6f);
         level().playSound(null, c.x, c.y, c.z, SoundEvents.PISTON_CONTRACT, SoundSource.NEUTRAL, 3f, 0.5f);
@@ -226,6 +257,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (!isAlive()) return InteractionResult.PASS;
+        if (isCarried()) {                                   // can't climb aboard a mech hanging from an airlift
+            if (!level().isClientSide) player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.ironcolossi.mech_in_transit"), true);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (player.isSecondaryUseActive()) {                 // sneak + right-click: go inside
             if (player instanceof ServerPlayer sp) Interiors.enter(sp, this);
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -607,7 +642,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (getFortified() > 0) entityData.set(FORTIFIED, getFortified() - 1);
             tickWeapon();
             double dx = getX() - lastX, dz = getZ() - lastZ;
-            if (tickCount % 4 == 0 && isAlive()) TitanUtil.crush(this, dx, dz);
+            if (tickCount % 4 == 0 && isAlive() && !isCarried()) TitanUtil.crush(this, dx, dz);
+            if (tickCount % 100 == 0) com.ironcolossi.world.MechDirectory.get(((ServerLevel) level()).getServer()).update(this);
             lastX = getX(); lastZ = getZ();
             if (interiorId != 0 && tickCount % 40 == 0) MechInteriors.get(((ServerLevel) level()).getServer()).update(interiorId, this);
             if (getLockTarget() == null && getLockId() >= 0) setLockId(-1);
@@ -626,7 +662,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         clientSpeed = clientSpeed * 0.7 + moved * 0.3;
         // smooth out the instant step-ups that a 9-block step height would otherwise cause
         visualYO = Double.isNaN(visualY) ? getY() : visualY;
-        if (Double.isNaN(visualY) || Math.abs(getY() - visualY) > 14) visualY = getY();
+        if (Double.isNaN(visualY) || Math.abs(getY() - visualY) > 14 || isCarried()) visualY = getY();
         else visualY += (getY() - visualY) * 0.3;
         float hp = getHealth() / getMaxHealth();
         if (hp < 0.6f && isAlive() && tickCount % (hp < 0.3f ? 2 : 5) == 0) {

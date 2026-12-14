@@ -23,6 +23,7 @@ public class IronColossi {
         ModBlocks.BLOCK_ENTITIES.register(bus);
         ModEntities.ENTITIES.register(bus);
         ModItems.ITEMS.register(bus);
+        com.ironcolossi.registry.ModSounds.SOUNDS.register(bus);
         ModStructures.TYPES.register(bus);
         ModStructures.PIECES.register(bus);
         ModTabs.TABS.register(bus);

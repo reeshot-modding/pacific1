@@ -254,6 +254,14 @@ def tile(kind, pal):
         t[r < 3.5] = np.minimum(pal["glow"] * 1.3, 255)
         g[r < 5.5] = True
         return frame(t, 1.3, 0.6), g
+    if kind == "lamp2":                                   # second light colour (glow2), e.g. red beacons
+        t = np.ones((T, T, 3), np.float32) * pal["dark"]
+        r = np.hypot(xx - 7.5, yy - 7.5)
+        c2 = pal.get("glow2", pal["glow"])
+        t[r < 5.5] = c2 * 0.8
+        t[r < 3.5] = np.minimum(c2 * 1.3, 255)
+        g[r < 5.5] = True
+        return frame(t, 1.3, 0.6), g
     if kind == "panel_lit":
         t, g = tile("plate", pal)
         t[3:6, 3:6] = pal["dark"]

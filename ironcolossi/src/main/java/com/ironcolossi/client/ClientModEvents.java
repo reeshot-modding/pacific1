@@ -27,6 +27,7 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.BROODMOTHER.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.PARASITE.get(), com.ironcolossi.client.renderer.ParasiteRenderer::new);
         event.registerEntityRenderer(ModEntities.KAIJU_CARCASS.get(), com.ironcolossi.client.renderer.CarcassRenderer::new);
+        event.registerEntityRenderer(ModEntities.AIRLIFT.get(), com.ironcolossi.client.renderer.AirliftRenderer::new);
         event.registerEntityRenderer(ModEntities.TITAN_PROJECTILE.get(), NoopRenderer::new);
     }
 

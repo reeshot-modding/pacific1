@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.6.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.7.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -37,6 +37,30 @@ The **Abyssal Lure** summons a random one. Each also has a spawn egg.
 - Below 40% health they **enrage**: faster, attacking twice as often, glowing.
 - They bleed glowing ichor when hit.
 - Projectile hits near the head deal **+60% damage** and show "WEAK POINT HIT".
+
+### Airlift Beacon (v0.7)
+Call your mech to you and it arrives slung on steel cables under a **Skyhaul airlift**: a formation of four heavy-lift crane helicopters.
+
+**Crafting:** lightning rod on top, then iron, redstone, iron, then iron, compass, iron.
+
+**Using it**
+- **Use** calls the selected mech to the spot you're looking at, up to 160 blocks away. It never lands right on top of you.
+- **Sneak + use** switches between the mechs you've piloted. The action bar shows how far away each one is.
+- The beacon remembers every mech you've piloted, even if its chunk isn't loaded. Its chunk is loaded briefly to fetch it.
+- After a successful call there's a 30-second cooldown.
+
+**How the delivery works**
+- **Mech within about 220 blocks:** the formation flies out to it, lines up over it, lowers four cables and lifts it.
+- **Mech further away:** the formation appears over the horizon with the mech already hanging underneath.
+- The formation climbs over any hills in between, then lowers the mech gently onto the highest ground at the landing zone. It reels in its cables and flies off.
+- The landing zone is marked with red flare smoke and a ring.
+- The rotors kick up dust and you can hear them thumping from about 220 blocks away. The sound is synthesized for the mod.
+
+**Limits**
+- You can't board a mech while it's hanging from the cables.
+- A mech that someone is piloting can't be called.
+- The mech must be in the same dimension as you.
+- Airlifts can't fly where there's a ceiling, such as the Nether.
 
 ### Kaiju carcasses (v0.6)
 A dead kaiju no longer vanishes. It collapses and leaves its **body lying where it fell**. The body never despawns; it stays until you clear it yourself, and **all the kaiju loot is inside it**.
@@ -159,7 +183,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.6.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.7.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.

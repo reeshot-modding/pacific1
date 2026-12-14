@@ -1,0 +1,11 @@
+{
+  "airlift_rotor": {
+    "subtitle": "subtitles.ironcolossi.airlift_rotor",
+    "sounds": [
+      {
+        "name": "ironcolossi:airlift_rotor",
+        "attenuation_distance": 220
+      }
+    ]
+  }
+}

@@ -20,6 +20,8 @@ from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, para
 from gen_real import build_real
 import gen_kaiju_real as real
 import gen_carcass
+import gen_airlift
+import gen_sounds
 
 DESC = {"visible_bounds_width": 90, "visible_bounds_height": 95, "visible_bounds_offset": [0, 40, 0]}
 
@@ -216,6 +218,31 @@ def carcass_items():
     save(c, f"{d}/carcass_cleaver.png")
 
 
+def airlift_items():
+    """Airlift Beacon icon and the steel cable texture."""
+    d = f"{ASSETS}/textures"
+    yy, xx = np.mgrid[0:16, 0:16]
+    b = np.zeros((16, 16, 4), np.float32)
+    body = (xx >= 4) & (xx <= 11) & (yy >= 5) & (yy <= 15)
+    b[body] = (58, 66, 76, 255)
+    b[body & ((xx == 4) | (xx == 11) | (yy == 15))] = (32, 36, 42, 255)
+    b[(xx >= 5) & (xx <= 10) & (yy >= 6) & (yy <= 8)] = (120, 220, 255, 255)        # screen
+    b[(xx >= 6) & (xx <= 9) & (yy == 7)] = (200, 245, 255, 255)
+    b[(xx >= 5) & (xx <= 10) & (yy >= 11) & (yy <= 12) & (((xx + yy) // 2) % 2 == 0)] = (232, 137, 43, 255)   # hazard band
+    b[(xx >= 5) & (xx <= 10) & (yy >= 11) & (yy <= 12) & (((xx + yy) // 2) % 2 == 1)] = (32, 36, 42, 255)
+    b[(yy == 13) & ((xx == 6) | (xx == 9))] = (150, 156, 164, 255)                 # buttons
+    b[(xx == 10) & (yy >= 0) & (yy <= 4)] = (170, 176, 182, 255)                    # antenna
+    b[(xx >= 9) & (xx <= 11) & (yy == 0)] = (255, 74, 61, 255)                      # red beacon light
+    b[(xx == 10) & (yy == 0)] = (255, 170, 160, 255)
+    save(b, f"{d}/item/airlift_beacon.png")
+    c = np.zeros((16, 16, 4), np.float32)                                            # twisted steel wire rope
+    strand = ((xx + yy * 2) % 8) < 4
+    c[...] = (96, 102, 110, 255)
+    c[strand] = (150, 156, 164, 255)
+    c[((xx + yy * 2) % 8) == 0] = (60, 64, 70, 255)
+    save(c, f"{d}/entity/airlift_cable.png")
+
+
 MECHS = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath, "skylance": skylance, "emberclad": emberclad}
 # Kaiju use the realistic sculpt + solid-texture pipeline (gen_real.py / gen_kaiju_real.py); mechs keep block style.
 KAIJU = {"gravemaw": (real.gravemaw, gravemaw_anims), "cragback": (real.cragback, cragback_anims),
@@ -243,4 +270,9 @@ if __name__ == "__main__":
     other_items()
     drop_items()
     carcass_items()
+    airlift_items()
+    lift_bones, lift_pal = gen_airlift.airlift()
+    build("airlift", lift_bones, lift_pal, {"visible_bounds_width": 80, "visible_bounds_height": 24, "visible_bounds_offset": [0, 0, 0]})
+    gen_airlift.airlift_anims({b["name"] for b in lift_bones})
+    gen_sounds.generate()
     print("assets generated")
