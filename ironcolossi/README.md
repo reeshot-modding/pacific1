@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.7.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.8.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -7,19 +7,19 @@ Both are original designs, more than 80 blocks tall, animated with GeckoLib.
 
 All titans are original designs.
 
-- **Mechs** are built from Minecraft-style block tiles, one 16x16 tile per model pixel, with 130-190 parts each: jointed fingers, pistons and layered armour.
+- **Mechs** (since v0.8) are detailed hard-surface machines with 840-1010 parts each: bevelled, angled armour plates over exposed machinery, round joints and hydraulic pistons, layered pauldrons, vents, thrusters, sensor fins and lights. Their skins have panel seams and rivets, per-panel paint variation, worn edges showing bare metal, grime streaks, scratches, hazard stripes, chrome hydraulics and glowing visors.
 - **Kaiju** (since v0.5) are sculpted in a realistic style. Limbs, necks and tails are tapered, angled prisms, and bodies are rounded masses. Horns, claws, teeth and spines curve. Each kaiju has 300-800 parts.
 - **Kaiju skins** are painted texel by texel from the model's real 3D surface. Scales, chitin plates, rock fractures, lava seams, membrane veins and countershading therefore flow continuously over the whole body instead of repeating as tiles. Soft shadows in the creases come from a voxelised copy of the model. Crystals, eyes, lures, egg sacs and lava seams glow in the dark.
 
 ### Mechs (about 80 blocks tall)
-Each mech is deployed with its own Core item. These are the default loadouts; you can change them inside the mech.
+Each mech is deployed with its own Core item. These are the default loadouts; you can change them from the cockpit menu (I).
 
 | Mech | Style | Default weapons (Z / X / C / V / B) |
 |---|---|---|
-| Bastion Warden | balanced, sandstone + orange | Hammer Fist, Plasma Lance, Arc Blade, Hornet Missiles, Quake Stomp |
-| Ironroot Goliath | slow super-heavy, mossy stone + brass | Hammer Fist, Seismic Slam, Flak Barrage, Quake Stomp, Fortify |
-| Skylance | fast and light, quartz + violet | Twin Blades, Lance Burst, Jet Dash, Hornet Missiles, Sky Leap |
-| Emberclad | brawler, nether brick + magma | Hammer Fist, Flamethrower, Magma Mortar, Inferno Burst, Quake Stomp |
+| Bastion Warden | balanced, sand + orange | Hammer Fist, Plasma Lance, Arc Blade, Hornet Missiles, Quake Stomp |
+| Ironroot Goliath | slow super-heavy, olive + brass, mossy mantle | Hammer Fist, Seismic Slam, Flak Barrage, Quake Stomp, Fortify |
+| Skylance | fast and light, white + violet, thruster wings | Twin Blades, Lance Burst, Jet Dash, Hornet Missiles, Sky Leap |
+| Emberclad | brawler, crimson + black, furnace core and smokestacks | Hammer Fist, Flamethrower, Magma Mortar, Inferno Burst, Quake Stomp |
 
 ### Kaiju (boss monsters with boss bars)
 The **Abyssal Lure** summons a random one. Each also has a spawn egg.
@@ -34,11 +34,16 @@ The **Abyssal Lure** summons a random one. Each also has a spawn egg.
 | Broodmother | Six-legged brood horror: pincers, webbing that slows mechs, pounces, and swarms of **Parasites** (small poisonous crawlers that hunt players on foot) |
 
 **All kaiju:**
+- When they die they **fall onto the ground** and stay lying there as a carcass (since v0.8 the fall is grounded, so bodies no longer sink into the terrain).
+- Nothing can shove a titan: walking into a mech or a kaiju no longer moves it.
 - Below 40% health they **enrage**: faster, attacking twice as often, glowing.
 - They bleed glowing ichor when hit.
 - Projectile hits near the head deal **+60% damage** and show "WEAK POINT HIT".
 
 ### Airlift Beacon (v0.7)
+
+An airlifted mech now hangs limp from the cables (it no longer "walks" in the air).
+
 Call your mech to you and it arrives slung on steel cables under a **Skyhaul airlift**: a formation of four heavy-lift crane helicopters.
 
 **Crafting:** lightning rod on top, then iron, redstone, iron, then iron, compass, iron.
@@ -125,44 +130,51 @@ Mechs smoke, spark and finally burn as their hull gets low.
 
 | Key | Action |
 |---|---|
-| R | Pilot the nearest empty mech |
-| Right-click mech | Pilot it |
-| I | Go inside the mech (from the ground or the cockpit), or leave the interior |
-| Sneak + right-click mech | Go inside it |
+| R (on foot) | Climb into the nearest empty mech (or right-click it) |
+| R (in a mech) | **Lock on** to the kaiju nearest your crosshair; press again to release |
+| Y | Switch the lock to the next kaiju |
+| Double-tap A / D / S (or W) | **Dodge**: a thruster-assisted dash that way. 2 charges, each recharges in 3.5 s; you can't be hit during the dash. A "Dodge" key can also be bound in Controls |
+| I | **Cockpit menu**: weapon loadout and paint scheme |
 | Sneak | Get out to the ground |
 | W A S D | Walk. Mechs speed up and slow down with momentum |
 | Ctrl (sprint) | Boost, which drains the boost meter |
 | Space (hold, release) | Charge and fire jump-jets. Landing from height causes a shockwave |
-| Left Alt (hold) | Free look: look around without turning the hull |
-| Y | Lock on to the kaiju nearest your crosshair. Press again to cycle; past the last kaiju it unlocks |
+| Left Alt (hold) | Free look: look around without turning the hull (and without the lock-on pulling your view) |
 | Z X C V B | Weapons |
 | G | Chase camera / cockpit view |
 | Mouse wheel | Zoom the chase camera |
 
-When locked on, the hull turns to face the target and every weapon aims at it automatically, leading moving targets. Missiles home in on it.
+**Targeting**
+- **Lock-on (R):** the camera and the hull keep facing the kaiju, every weapon aims at its weak point (the head) and leads it as it moves, and missiles home in.
+- **Without a lock:** any kaiju near your crosshair is picked up automatically (a thin bracket shows "[R] LOCK"), and your shots are guided to its head.
+
+### Cockpit
+You sit in your mech's head. In cockpit view (G) the helmet disappears and you see the cockpit around you: a wide window, a dashboard of screens and switches with two control sticks, angled side consoles, an overhead panel and your seat. The cockpit turns with the mech's body, so you can look around inside it. There is no separate interior dimension any more.
 
 ### HUD
-- Compass strip with kaiju bearings
-- Hull, speed, altitude and boost panel
-- Weapon rack with cooldowns
-- Radar (300 m)
-- Lock-on brackets that follow the target, with an off-screen arrow when it's out of view
-- Target health panel
-- Hull-critical and proximity warnings
+- **Compass:** a compass tape showing the bearings of every kaiju.
+- **Reticle:** spins while a weapon fires.
+- **Targets:** kaiju markers with distances, the soft-target bracket, and lock-on brackets that close in. The weak point is marked, with an off-screen arrow when the target is out of view.
+- **Target panel:** name, segmented health bar, enraged warning and distance.
+- **Status:** hull (a white bar shows recent damage), boost, dodge charges, speed, altitude and paint scheme.
+- **Weapon rack:** an icon for each weapon, cooldown timers, and a flash when a weapon is ready.
+- **Radar:** a sweeping radar showing kaiju, other mechs, carcasses and airlifts.
+- **Warnings and effects:** HULL CRITICAL, KAIJU PROXIMITY, BOOST DEPLETED, a red flash when you're hit and "EVADED" when you dodge.
 
-### Mech interiors
-Each mech has its own two-deck interior, inside a separate pocket dimension:
-- **Lower deck:** airlock with the exit **Hatch**, engine room with the reactor, and armory with the **Loadout Console**.
-- **Upper deck:** quarters/workshop with the **Paint Console** and **Status Console**, and the cockpit with the **Pilot Seat** and viewport.
+### Destruction
+Titan fights tear up the world:
+- **Craters:** weapon impacts blast irregular craters. Plasma, missile, flak and magma impacts scorch the rim, and fire weapons set it alight. Each impact sends out a shockwave ring.
+- **Slams and stomps** dent the ground.
+- **Flying debris:** broken blocks fly off as tumbling debris that can hurt people on foot. Some of it settles as rubble.
+- **Walking titans** knock walls and trees forward out of their way.
+- **Collapses:** anything left without a connection to the ground comes down. Knock out a building's walls and it falls in.
 
-Each mech's interior is themed to match it. Everything inside the hull can be broken and rebuilt, so you can decorate it however you like.
+Controlled by `crushBlocks` (and the mobGriefing gamerule), plus the `destruction` section of the config: debris, max debris, collapse and crater size.
 
-The consoles:
-- **Loadout Console:** fit any weapon to any of the five slots.
-- **Paint Console:** right-click cycles through 7 paint schemes; sneak-click goes backwards.
-- **Status Console:** shows hull, position, loadout and the nearest kaiju.
-
-If the mech is destroyed while you're inside, you get ejected next to the wreck.
+### Projectiles
+- **Glow:** mech shots are drawn as light, with glowing cores and halos, long streaks along their path and fading ribbon trails.
+- **Missiles** are real missiles with fins and an engine flare.
+- **Muzzle flashes** go off when a weapon fires.
 
 ### Hangars
 Two-bay hangars (150 x 64 blocks, 104 tall) generate in plains, savanna, desert, taiga, snowy plains, meadow and badlands. Each has:
@@ -183,7 +195,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.7.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.8.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.
