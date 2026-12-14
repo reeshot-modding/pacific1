@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.8.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.9.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -8,6 +8,7 @@ Both are original designs, more than 80 blocks tall, animated with GeckoLib.
 All titans are original designs.
 
 - **Mechs** (since v0.8) are detailed hard-surface machines with 840-1010 parts each: bevelled, angled armour plates over exposed machinery, round joints and hydraulic pistons, layered pauldrons, vents, thrusters, sensor fins and lights. Their skins have panel seams and rivets, per-panel paint variation, worn edges showing bare metal, grime streaks, scratches, hazard stripes, chrome hydraulics and glowing visors.
+- **Hands and feet** (v0.9) were rebuilt: a flat palm with an armoured back and a knuckle bar, four tapered two-segment fingers with armour caps, and a jointed thumb; feet have a thin tread, an ankle guard, armoured toe caps and a heel spur.
 - **Kaiju** (since v0.5) are sculpted in a realistic style. Limbs, necks and tails are tapered, angled prisms, and bodies are rounded masses. Horns, claws, teeth and spines curve. Each kaiju has 300-800 parts.
 - **Kaiju skins** are painted texel by texel from the model's real 3D surface. Scales, chitin plates, rock fractures, lava seams, membrane veins and countershading therefore flow continuously over the whole body instead of repeating as tiles. Soft shadows in the creases come from a voxelised copy of the model. Crystals, eyes, lures, egg sacs and lava seams glow in the dark.
 
@@ -126,10 +127,16 @@ Kaiju drop:
 
 Mechs smoke, spark and finally burn as their hull gets low.
 
+### Damage stages (v0.9)
+Mechs fall apart as they take damage. At 70%, 45% and 20% hull, armour plates blow off (pauldron shells, thigh and shin plates, arm sleeves, chest plates) with a burst of sparks, smoke and tumbling scrap. This exposes the frames, cables and conduits underneath. The paint also picks up soot and scorch marks, gouges down to bare metal, chipped paint, and finally torn holes with glowing edges. At critical hull the mech limps with a dragging leg. Repairing it with iron blocks or netherite brings the plates back.
+
 ### Piloting controls
 
 | Key | Action |
 |---|---|
+| **Left click** | **Melee combo**: jab, cross, rising uppercut. Click again during a swing to chain the next blow. The uppercut staggers the kaiju |
+| **Right click (hold)** | **Guard**: hits from the front do 30% damage. Raise it just before a blow lands to **parry**: no damage, the kaiju reels, and your next hit is a counter |
+| **Middle click** | **Grab** the kaiju in front of you and lift it. While holding it: **left click slams** it into the ground, **middle click throws** it. It breaks free after a few seconds |
 | R (on foot) | Climb into the nearest empty mech (or right-click it) |
 | R (in a mech) | **Lock on** to the kaiju nearest your crosshair; press again to release |
 | Y | Switch the lock to the next kaiju |
@@ -137,7 +144,7 @@ Mechs smoke, spark and finally burn as their hull gets low.
 | I | **Cockpit menu**: weapon loadout and paint scheme |
 | Sneak | Get out to the ground |
 | W A S D | Walk. Mechs speed up and slow down with momentum |
-| Ctrl (sprint) | Boost, which drains the boost meter |
+| Ctrl (sprint) | Boost. It eases in and out, and if you run the tank dry it stays off until it has refilled to a third |
 | Space (hold, release) | Charge and fire jump-jets. Landing from height causes a shockwave |
 | Left Alt (hold) | Free look: look around without turning the hull (and without the lock-on pulling your view) |
 | Z X C V B | Weapons |
@@ -148,18 +155,28 @@ Mechs smoke, spark and finally burn as their hull gets low.
 - **Lock-on (R):** the camera and the hull keep facing the kaiju, every weapon aims at its weak point (the head) and leads it as it moves, and missiles home in.
 - **Without a lock:** any kaiju near your crosshair is picked up automatically (a thin bracket shows "[R] LOCK"), and your shots are guided to its head.
 
+### Kaiju fights (v0.9)
+- **Incoming-attack prompts:** when a kaiju winds up an attack on your mech, a ring appears under the reticle and closes in on the moment of impact. It suggests an answer: double-tap a direction to dodge, or hold right click to guard. Dodge just as it lands (the ring turns cyan: **NOW**) for a **perfect dodge**: the charge is refunded and your next blow is a counter. The prompts can be turned off with `quickTimeEvents` in the config.
+- **Counters:** after a perfect dodge, a parry or breaking free, your next hit does 60% more damage and staggers.
+- **Grapples:** Gravemaw's bite, Tidewrath's coil and Broodmother's pincers can pin your mech. **Mash left click** to break free before it crushes your hull. Breaking free knocks the kaiju back. Turn this off with `kaijuGrapples`.
+- **Reactions:** kaiju flinch from light hits, stagger from heavy ones, and get knocked down when thrown or slammed: they fall on their side and climb back up. A held kaiju thrashes in your grip.
+- **Feel:** heavy hits rock the cockpit, landed blows punch the view in, and big hits make the mech flinch.
+
+### Sound design (v0.9)
+Every sound is synthesised by `tools/gen_sounds.py` (no samples): mech footsteps, servos, swings, impacts, the guard clang and the parry ring, tearing armour, thruster ignition and a boost roar that swells and fades, dodges, grabs and throws, power-up, alarms, plasma, missiles, explosions, flamethrower, beam, blades and flak. Kaiju get roars, growls, snarls, pain shrieks, footsteps, a death roar and the crash of a body hitting the ground. Each kaiju species pitches the shared voice differently. Cockpit cues mark incoming attacks, perfect timing, lock-on and struggling.
+
 ### Cockpit
 You sit in your mech's head. In cockpit view (G) the helmet disappears and you see the cockpit around you: a wide window, a dashboard of screens and switches with two control sticks, angled side consoles, an overhead panel and your seat. The cockpit turns with the mech's body, so you can look around inside it. There is no separate interior dimension any more.
 
 ### HUD
-- **Compass:** a compass tape showing the bearings of every kaiju.
-- **Reticle:** spins while a weapon fires.
-- **Targets:** kaiju markers with distances, the soft-target bracket, and lock-on brackets that close in. The weak point is marked, with an off-screen arrow when the target is out of view.
-- **Target panel:** name, segmented health bar, enraged warning and distance.
-- **Status:** hull (a white bar shows recent damage), boost, dodge charges, speed, altitude and paint scheme.
-- **Weapon rack:** an icon for each weapon, cooldown timers, and a flash when a weapon is ready.
-- **Radar:** a sweeping radar showing kaiju, other mechs, carcasses and airlifts.
-- **Warnings and effects:** HULL CRITICAL, KAIJU PROXIMITY, BOOST DEPLETED, a red flash when you're hit and "EVADED" when you dodge.
+Compact, and only shows what matters (v0.9):
+- **Top:** a thin compass strip with kaiju bearings.
+- **Centre:** a light reticle (with guard bars while you block), lock-on brackets with the target's name, health and distance, and the weak point. Prompts appear here only when needed: an incoming attack, BREAK FREE when you're pinned, the grip timer while you hold a kaiju, and feedback such as PERFECT DODGE, PARRY or COUNTER.
+- **Bottom left:** hull, boost (RECHARGE when the tank has run dry), jump-jet charge, dodge charges and the damage stage, in a small block.
+- **Bottom centre:** a slim strip of weapon icons with cooldowns. "MMB GRAB" appears when a kaiju is within reach.
+- **Bottom right:** a clean round radar (heading-up, with a view cone) with soft blips.
+- **Effects:** soft screen-edge flashes: red when you're hit or pinned, cyan on a perfect dodge, amber on a parry.
+- The controls are shown for the first few seconds after you climb in. While piloting, the vanilla hotbar, hearts and crosshair are hidden.
 
 ### Destruction
 Titan fights tear up the world:

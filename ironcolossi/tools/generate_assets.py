@@ -24,6 +24,7 @@ import gen_mech_real
 import gen_cockpit
 import gen_airlift
 import gen_sounds
+import gen_anims3
 
 DESC = {"visible_bounds_width": 90, "visible_bounds_height": 95, "visible_bounds_offset": [0, 40, 0]}
 
@@ -267,6 +268,8 @@ if __name__ == "__main__":
         anims({b["name"] for b in bones})
         if corpse:
             gen_carcass.finish(name, CARCASS_MASS[name])
+        if name in gen_anims3.ROLES:                    # v0.9: flinch / stagger / knockdown / held / grapple
+            gen_anims3.add_reactions(name)
     block_textures()
     other_items()
     drop_items()

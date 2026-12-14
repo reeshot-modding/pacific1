@@ -701,7 +701,7 @@ def damage_overlays(mat, P, N, ao, col, glow, pal):
     if mat in ("lamp", "lamp2", "glow", "magma", "blade"):
         return [np.zeros((n, 4), np.float32) for _ in range(3)]
     soot_n = fbm(P * 0.11 + 3.1, 4, seed=901)
-    chip_n = fbm(P * 0.55 + 7.7, 3, seed=902)
+    chip_n = fbm(P * 0.28 + 7.7, 3, seed=902)
     hole_n = fbm(P * 0.17 + 1.3, 4, seed=903)
     q = P * np.array([0.9, 0.22, 0.9])                     # long, mostly vertical gouges
     gouge = np.abs(fbm(q + 11.0, 3, seed=904) - 0.5)
@@ -731,7 +731,7 @@ def damage_overlays(mat, P, N, ao, col, glow, pal):
         a |= sm
         # chipped paint down to bare metal (paint-like materials only)
         if mat in ("paint", "paint2", "accent", "hazard", "moss"):
-            tc = (0.80, 0.74, 0.68)[st - 1]
+            tc = (0.84, 0.78, 0.72)[st - 1]
             chip = chip_n > tc
             ccol = bare * (0.85 + 0.25 * grain[:, None]) * light
             edge = chip & (chip_n < tc + 0.025)
@@ -739,7 +739,7 @@ def damage_overlays(mat, P, N, ao, col, glow, pal):
             rgb[chip] = ccol[chip]
             a |= chip
         # gouges and scratches: bright scored metal with a dark lip
-        gw = (0.010, 0.016, 0.022)[st - 1]
+        gw = (0.004, 0.007, 0.010)[st - 1]
         g = (gouge < gw) | (gouge2 < gw * 0.6)
         lip = ((gouge >= gw) & (gouge < gw * 1.7)) | ((gouge2 >= gw * 0.6) & (gouge2 < gw))
         rgb[lip & ~g] = (col[lip & ~g] * 0.35)

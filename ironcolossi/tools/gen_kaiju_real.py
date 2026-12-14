@@ -361,13 +361,16 @@ def magmaroth():
     s.blob("torso", [0, 45, -1], [13.5, 9, 10.5], "magma")
     s.blob("torso", [0, 58, -3], [19, 10, 12.5], "magma", rot=[8, 0, 0])
     s.blob("torso", [0, 66, 4], [13, 7, 9], "rock", n=4)
-    for x in (-1, 1):
-        s.blob("torso", [x * 18.5, 65, -2], [8.5, 7, 8.5], "rock", n=4)
-        s.box("torso", [x * 22, 70, -2], [7, 2.5, 11], "rock", rot=[0, 0, -x * 25])
-        for z, L in ((-6, 9), (-1, 11), (4, 8)):
-            s.spike("torso", [x * 20, 70, z], [x * 0.35, 1, 0.1], L, 1.8, "horn", tip=0.2, segs=2)
-    for x, y, z, rx in ((-7, 56, -15, 20), (7, 56, -15, 20), (-6, 46, -12, 5), (6, 46, -12, 5)):
-        s.box("torso", [x, y, z], [10, 8, 2.5], "rock", rot=[rx, x * 1.2, 0])
+    for x in (-1, 1):                                          # trapezius rock humps (the pauldrons ride on the arms)
+        s.blob("torso", [x * 12, 66, 1], [7, 5, 7], "rock", n=3)
+    for x, y, z, rx in ((-8.5, 58, -15.5, 20), (8.5, 58, -15.5, 20), (-7, 45, -12.5, 5), (7, 45, -12.5, 5)):
+        s.box("torso", [x, y, z], [9, 7.5, 2.8], "rock", rot=[rx, x * 1.2, 0])
+    s.box("torso", [0, 52, -14.6], [8, 13, 1.5], "lamp", rot=[10, 0, 0])     # molten core behind a rib cage
+    for y in (47, 51.5, 56):
+        s.box("torso", [0, y, -16.2], [11, 1.6, 2.2], "rock", rot=[10, 0, 0], pivot=[0, 52, -14.6])
+    s.box("torso", [0, 51.5, -16.4], [1.8, 13, 2.2], "rock", rot=[10, 0, 0], pivot=[0, 52, -14.6])
+    for x in (-1, 1):                                          # glowing seams running down the flanks
+        s.box("torso", [x * 14.5, 50, -6], [0.8, 14, 1.2], "lamp", rot=[0, 0, -x * 8])
     s.bone("vent", "torso", [0, 64, 8])
     for a in np.arange(0, 360, 36):
         ar = math.radians(a)
@@ -378,29 +381,44 @@ def magmaroth():
     s.box("vent", [0, 72.0, 10], [9, 1.4, 9], "lamp")
     s.bone("head", "torso", [0, 66, -8])
     s.blob("head", [0, 70, -15], [8, 6.5, 8], "magma", n=4)
-    s.box("head", [0, 74.3, -18], [13, 2.5, 7], "rock", rot=[-12, 0, 0])
+    s.box("head", [0, 74.6, -18.5], [14, 3, 7.5], "rock", rot=[-14, 0, 0])            # heavy brow
+    s.box("head", [0, 76.2, -14], [9, 2.2, 8], "rock", rot=[-6, 0, 0])
     for x in (-1, 1):
-        s.spike("head", [x * 6, 74, -13], [x * 0.85, 0.45, -0.2], 17, 2.5, "horn", bend=(0, 5, -6), segs=4)
-        s.box("head", [x * 3.8, 71.4, -22.6], [2.4, 1.1, 0.6], "lamp")
-        s.spike("head", [x * 7, 67, -19], [x * 0.8, -0.2, -0.3], 5, 1.3, "rock", segs=2)
+        s.spike("head", [x * 6, 74.5, -13], [x * 0.85, 0.5, 0.15], 22, 2.8, "horn", bend=(0, 6, 8), segs=5)
+        s.box("head", [x * 3.9, 71.6, -22.9], [3.0, 1.5, 0.6], "lamp")
+        s.box("head", [x * 3.9, 71.6, -22.5], [3.6, 2.1, 0.4], "dark")
+        s.spike("head", [x * 7, 67, -19], [x * 0.8, -0.2, -0.3], 6, 1.5, "rock", segs=2)
+        s.spike("head", [x * 4, 66, -21], [x * 0.3, -1, -0.4], 4, 1.2, "rock", segs=2)
     s.bone("jaw", "head", [0, 65, -12])
     s.tube("jaw", [[0, 64, -13], [0, 63, -18], [0, 62, -22]], [5, 4.4, 3.8], "magma")
     s.box("jaw", [0, 66.3, -18], [6, 0.7, 8], "mouth")
     for x in (-1, 1):
-        s.spike("jaw", [x * 3.3, 65.5, -21], [x * 0.2, 1, -0.2], 5, 1, "teeth", segs=2)
-    s.bone("left_arm", "torso", [21, 60, -2])
-    s.tube("left_arm", [[21, 62, -2], [22.5, 52, -2], [23, 43, -2]], [7.2, 6.6, 6], "magma")
-    s.blob("left_arm", [27.5, 54, -2], [3.5, 8, 6.5], "rock", n=3)
-    s.bone("left_forearm", "left_arm", [22, 42, -2])
-    s.tube("left_forearm", [[23, 43, -2], [23.5, 34, -2.5], [23, 25, -3]], [6.3, 6.8, 7.2], "magma")
+        for k, z in enumerate((-15, -18, -21)):
+            s.spike("jaw", [x * (4.2 - k * 0.6), 65.5, z], [x * 0.2, 1, -0.2], 4.5 - k * 0.5, 0.9, "teeth", segs=2)
+    s.spike("jaw", [0, 61, -21], [0, -1, -0.5], 5, 1.6, "rock", segs=2)                           # chin spike
+    s.bone("left_arm", "torso", [23, 61, -2])
+    s.tube("left_arm", [[23, 63, -2], [25.5, 52, -1.5], [26.5, 43, -2]], [6.8, 6.2, 5.6], "magma")
+    s.blob("left_arm", [25, 67, -2], [9.5, 7, 9.5], "rock", n=4)                                 # boulder pauldron
+    s.box("left_arm", [28, 71.5, -2], [7, 2.5, 11], "rock", rot=[0, 0, -25])
+    for z, L in ((-6, 10), (-1, 13), (4, 9)):
+        s.spike("left_arm", [27, 72, z], [0.35, 1, 0.1], L, 1.9, "horn", tip=0.2, segs=2)
+    s.blob("left_arm", [30.5, 54, -2], [3.2, 8, 6], "rock", n=3)
+    s.box("left_arm", [30.8, 50, -2], [0.8, 9, 1.2], "lamp", rot=[0, 0, 6])
+    s.bone("left_forearm", "left_arm", [26.5, 42, -2])
+    s.tube("left_forearm", [[26.5, 43, -2], [27.5, 34, -2.5], [27, 25, -3]], [6.2, 6.8, 7.2], "magma")
+    s.blob("left_forearm", [31, 33, -3], [3.6, 9.5, 7.5], "rock", n=3)                          # gauntlet slabs
+    s.blob("left_forearm", [27, 33, -9.5], [6, 8.5, 2.6], "rock", n=3)
     for y in (39, 33, 27):
-        s.spike("left_forearm", [29, y, 0], [1, 0.35, 0.4], 5, 1.7, "rock", tip=0.3, segs=2)
-    s.bone("left_hand", "left_forearm", [22, 22, -2])
-    s.blob("left_hand", [23, 18, -3], [8.5, 6.5, 8.5], "rock", n=4)
-    for x in (17.5, 21, 24.5, 28):
-        s.blob("left_hand", [x, 15.5, -10.5], [1.8, 2.2, 1.8], "rock", n=2)
+        s.spike("left_forearm", [33.5, y, 0], [1, 0.35, 0.4], 5.5, 1.8, "rock", tip=0.3, segs=2)
+    s.bone("left_hand", "left_forearm", [26, 22, -2])
+    s.blob("left_hand", [27, 18, -3], [9, 7, 9], "rock", n=4)
+    for x in (21, 24.5, 28, 31.5):
+        s.blob("left_hand", [x, 15.5, -11], [2, 2.4, 2], "rock", n=2)
+        s.box("left_hand", [x, 17.5, -11.6], [1.6, 0.6, 0.6], "lamp")                            # glowing knuckle cracks
+    s.spike("left_hand", [21, 19, -8], [-0.6, -0.4, -0.7], 4, 1.8, "rock", segs=2)              # thumb
     s.bone("left_leg", "root", [10, 32, 0])
     s.tube("left_leg", [[10, 33, 0], [10.5, 26, 0], [11, 19, 0]], [7.6, 7, 6.5], "magma")
+    s.blob("left_leg", [13.5, 27, -2.5], [4.5, 7, 5], "rock", n=3)                              # thigh slab
     s.bone("left_shin", "left_leg", [11, 18, 0])
     s.tube("left_shin", [[11, 19, 0], [11, 12, 0], [11, 6, 0]], [6.5, 6.2, 6], "magma")
     s.box("left_shin", [11, 15, -6], [9, 7, 2.5], "rock", rot=[8, 0, 0])
@@ -466,10 +484,16 @@ def broodmother():
         s.spike(leg, [22, 60, z], [-0.4, 1, 0], 3, 0.7, "horn", segs=2)
         s.bone(tip, leg, [36, 70, z])
         s.blob(tip, [36, 70, z], [3, 3, 3], "chitin", n=3)
-        s.tube(tip, [[36, 70, z], [38.5, 50, z], [37.5, 26, z], [35.5, 6, z]], [2.6, 2.2, 1.8, 1.3], "chitin")
-        s.spike(tip, [35.5, 6.5, z], [-0.12, -1, -0.05], 6, 1.3, "claw", segs=2)
-        for y in (60, 48, 36, 24):
-            s.spike(tip, [38.3, y, z], [1, 0.25, 0], 2.5, 0.45, "dark", segs=1)
+        # jointed lower leg: tibia out to a spiked knee, then the tarsus angling back in to a hooked claw
+        s.tube(tip, [[36, 70, z], [40, 52, z]], [2.6, 2.3], "chitin")
+        s.blob(tip, [40, 52, z], [2.7, 2.7, 2.7], "chitin", n=3)
+        s.spike(tip, [41.5, 53, z], [1, 0.7, 0], 4, 1.0, "horn", segs=2)
+        s.tube(tip, [[40, 52, z], [39.5, 34, z], [36.5, 20, z]], [2.2, 1.9, 1.6], "chitin")
+        s.blob(tip, [36.5, 20, z], [2, 2, 2], "chitin", n=2)
+        s.tube(tip, [[36.5, 20, z], [34, 6, z]], [1.5, 1.2], "chitin")
+        s.spike(tip, [34, 6.5, z], [-0.2, -1, -0.05], 6, 1.3, "claw", bend=(-1, 0, 0), segs=2)
+        for y in (62, 46, 38, 28, 14):
+            s.spike(tip, [40.5 if y > 45 else 39 if y > 25 else 36.5, y, z], [1, 0.25, 0], 2.5, 0.45, "dark", segs=1)
         names += [leg, tip]
     s.mirror(names)
     pal = {"hide": "#2b2433", "belly": "#7a3d55", "scale": "#2b2433", "bone": "#b9a88f", "glow": "#cf6bff",
