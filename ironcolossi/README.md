@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.9.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.10.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -164,6 +164,35 @@ Mechs fall apart as they take damage. At 70%, 45% and 20% hull, armour plates bl
 
 ### Sound design (v0.9)
 Every sound is synthesised by `tools/gen_sounds.py` (no samples): mech footsteps, servos, swings, impacts, the guard clang and the parry ring, tearing armour, thruster ignition and a boost roar that swells and fades, dodges, grabs and throws, power-up, alarms, plasma, missiles, explosions, flamethrower, beam, blades and flak. Kaiju get roars, growls, snarls, pain shrieks, footsteps, a death roar and the crash of a body hitting the ground. Each kaiju species pitches the shared voice differently. Cockpit cues mark incoming attacks, perfect timing, lock-on and struggling.
+
+### Mech Assembly Station (v0.10)
+Build your own mech from parts. Craft the **Mech Assembly Station** (titan alloy, crafting table, iron blocks, redstone block) and right-click it:
+- Choose a **head, torso, arms and legs**. Each part comes from one of the four preset mechs, or is one of six new parts: **Sentinel** and **Hunter** heads, **Vanguard** arms (shield-plated forearms) and **Breaker** arms (three-pronged hydraulic claws), **Strider** legs (digitigrade) and **Bulwark** legs (crawler tracks under the feet).
+- A live 3D preview turns as you change parts (drag to rotate). The four presets load a complete mech that you can then change.
+- Parts set the stats: the torso gives the base hull, the legs give speed, the arms give melee damage, guard strength and grip, the head gives sensor range.
+- Give the mech a name and press **Assemble**. It costs titan alloy, iron and a reactor core (free in creative), and you get a **Custom Mech Core**. Use it on the ground to deploy the mech.
+
+### NPC pilots (v0.10)
+- A **Pilot Contract** (paper, gold ingot, titan alloy, iron helmet) used on one of your empty mechs puts an NPC pilot in it. It follows you, fights any kaiju it sees with combos, weapons and grabs, and dodges, guards and counters some attacks (`npcSkill` in the config sets how well). Sneak-click the mech with an empty hand to send the pilot home. Climbing in yourself pauses the NPC.
+- One bay of every hangar has a pilot on standby who defends the area (`hangarNpcPilots`).
+
+### Kaiju events (v0.10)
+Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on screen:
+- **Double events:** a 20% chance (`doubleEventChance`) that a second kaiju of another kind surfaces too.
+- **Random modifiers** (`eventModifierChance`): **Storm Front** (thunderstorm and lightning around the fight), **Brood Swarm** (parasites), **Blood Frenzy** (arrives enraged), **Titan-Class** (+50% health), **Reinforcements** (NPC-piloted mechs are airlifted in to help) and **Tremors** (the ground caves in around the fight).
+- **Event cleared:** kill every kaiju in it for a bounty of titan alloy and experience.
+
+### Kaiju grabs and clinches (v0.10)
+- Every kaiju can **seize** a mech: it rears back and lunges. The prompt says **MMB, COUNTER GRAB**. Press middle click in time and you catch it in a **clinch**. Miss it, and the kaiju **tears one of your arms off**: no fist on that side, a weaker guard, and with both arms gone no melee, guard or grab. Repairs rebuild lost arms once the hull is back above 60%. Dodging also avoids it.
+- **Clinch:** mash left click to hammer the kaiju with punches (every sixth hits harder). After a few hits, right click slams it into the ground and middle click throws it.
+- Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
+- **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
+
+### Battle music (v0.10)
+Two synthesised orchestral-percussion tracks (`tools/gen_music.py`): a battle theme fades in when a kaiju is nearby and crossfades into a harder enraged track when one enrages. Uses the Music volume slider.
+
+### Item sprites (v0.10)
+Every item icon was redrawn at 32x32 with shading, rim light, glows and clean outlines (`tools/gen_icons.py`).
 
 ### Cockpit
 You sit in your mech's head. In cockpit view (G) the helmet disappears and you see the cockpit around you: a wide window, a dashboard of screens and switches with two control sticks, angled side consoles, an overhead panel and your seat. The cockpit turns with the mech's body, so you can look around inside it. There is no separate interior dimension any more.
