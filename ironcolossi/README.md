@@ -173,7 +173,7 @@ Build your own mech from parts. Craft the **Mech Assembly Station** (titan alloy
 - Give the mech a name and press **Assemble**. It costs titan alloy, iron and a reactor core (free in creative), and you get a **Custom Mech Core**. Use it on the ground to deploy the mech.
 
 ### NPC pilots (v0.10)
-- A **Pilot Contract** (paper, gold ingot, titan alloy, iron helmet) used on one of your empty mechs puts an NPC pilot in it. It follows you, fights any kaiju it sees with combos, weapons and grabs, and dodges, guards and counters some attacks (`npcSkill` in the config sets how well). Sneak-click the mech with an empty hand to send the pilot home. Climbing in yourself pauses the NPC.
+- A **Pilot Contract** (paper, gold ingot, titan alloy, iron helmet) used on one of your empty mechs puts an NPC pilot in it. It guards the spot where it was hired (it no longer follows you), fights any kaiju it sees with combos, weapons and grabs, and dodges, guards and counters some attacks (`npcSkill` in the config sets how well). Sneak-click the mech with an empty hand to send the pilot home. Climbing in yourself pauses the NPC.
 - One bay of every hangar has a pilot on standby who defends the area (`hangarNpcPilots`).
 
 ### Kaiju events (v0.10)
@@ -187,6 +187,26 @@ Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on sc
 - **Clinch:** mash left click to hammer the kaiju with punches (every sixth hits harder). After a few hits, right click slams it into the ground and middle click throws it.
 - Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
 - **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
+
+### Cities (v0.11)
+Large cities now generate on flat land in plains, savanna, meadow, snowy plains, desert and forest biomes (`/locate structure ironcolossi:city`).
+- 272 x 272 blocks: a 3 x 3 grid of city blocks with **40-block-wide avenues** so mechs and kaiju fit, a ring road, zebra crossings, lane markings, traffic lights, streetlights, street trees, benches, hydrants and parked cars.
+- Six building styles: glass skyscrapers (setbacks, helipads, antenna masts), office blocks, brick apartments (rooftop water towers, chimneys), brutalist concrete, gilded art-deco towers with stepped crowns and spires, and low shopping streets with awnings and storefronts. Floors every 4 blocks with lit ceilings, desks, bedrooms and a ladder shaft; the tallest towers are around the central plaza.
+- A central plaza with a park, a fountain and a copper statue of a guardian mech, plus a sign with the city's name. Villagers and iron golems live there.
+### City attacks (v0.11)
+- While you are in a city, a kaiju can attack it (`cityAttacks`, `cityAttackChance`, `cityAttackCooldownMinutes`). The air-raid sirens sound and a "KAIJU ALERT" goes up; ten seconds later the kaiju comes in from outside the city.
+- **Defence pilots** (`cityDefenders`, default 2) are flown in by airlift to the avenue intersections in mechs built from **random parts**, with random names and liveries, and they fight it. The attack counts as a kaiju event (double events, modifiers, bounty).
+- The Reinforcements modifier now also sends random part builds.
+- Ops can start one with `/ironcolossi cityattack` while standing in a city.
+### Grab cinematics (v0.11)
+- **Seize gets through:** the kaiju clamps onto one arm, wrenches it one way and then the other while the mech struggles and pounds at it with the free fist, then rips the arm off at the shoulder and rears up with it. You are locked in its grip until the arm goes ("SEIZED").
+- **Counter grab:** the mech catches the lunge by the throat, knees it in the gut and settles into the clinch. In the clinch the left hand keeps hold and the right fist does the hammering; the kaiju reels from each blow.
+### Smoother piloting and smarter NPCs (v0.11)
+- Turning now has momentum (it eases in and out instead of snapping at a fixed rate) and is interpolated between ticks. Slowdowns from guarding, weapons and holding blend in gradually.
+- NPC pilots hold the striking distance (where the fists actually land) instead of walking into the kaiju, only swing when facing it, back off when too close, and turn before walking. They no longer follow the player: they guard the spot where they were hired or landed and return to it after a fight.
+### Assembly Station overhaul (v0.11)
+- New screen: a holo bay with a scanline sweep on each change, scroll to zoom, a weight class readout, part icons, a description of each part, stat bars that flash green or red to show what the last change gained or lost, and cost tooltips showing what you have.
+- New block model: a sculpted console with a sloped control desk, a monitor tower and an emitter, with crisp new pixel-art textures (`tools/gen_station.py`).
 
 ### Battle music (v0.10)
 Two synthesised orchestral-percussion tracks (`tools/gen_music.py`): a battle theme fades in when a kaiju is nearby and crossfades into a harder enraged track when one enrages. Uses the Music volume slider.

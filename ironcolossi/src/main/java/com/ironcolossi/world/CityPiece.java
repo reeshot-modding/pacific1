@@ -33,7 +33,7 @@ import java.util.List;
  * Avenues are 40 blocks wide so mechs and kaiju fit. The centre block is a plaza with a fountain and a statue.
  */
 public class CityPiece extends StructurePiece {
-    public static final int S = 272, RING = 12, BLOCK = 56, AVE = 40, WALK = 4, TOP = 160, DEPTH = 8;
+    public static final int S = 272, RING = 12, BLOCK = 56, AVE = 40, WALK = 4, TOP = 160, DEPTH = 1;
     public static final int[] BLOCK_START = {RING, RING + BLOCK + AVE, RING + 2 * (BLOCK + AVE)};
 
     enum Style { GLASS, OFFICE, BRICK, BRUTAL, DECO, SHOPS }

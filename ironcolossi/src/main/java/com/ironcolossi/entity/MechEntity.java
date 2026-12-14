@@ -435,7 +435,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     }
 
     private void tickNpc(ServerLevel sl) {
-        if (!npcPilot() || isDeadOrDying()) { if (isNpc() && npcGuardTicks > 0 && getControllingPassenger() == null) setGuard(false); return; }
+        if (!npcPilot() || isDeadOrDying()) {
+            npcDriving = false; if (isNpc() && npcGuardTicks > 0 && getControllingPassenger() == null) setGuard(false); return; }
         long now = level().getGameTime();
         // scheduled reaction to a telegraphed attack
         if (npcActAt != Long.MIN_VALUE && now >= npcActAt) {
@@ -447,6 +448,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             npcActAt = Long.MIN_VALUE;
         }
         if (npcGuardTicks > 0 && --npcGuardTicks == 0) setGuard(false);
+        if (getPinned() > 0 || getHeldId() >= 0 || getSeized() > 0) { npcDrive *= 0.5f; npcStrafe *= 0.5f; }
         if (getPinned() > 0) { if (random.nextFloat() < 0.25f + npcSkill() * 0.35f) serverMelee(); return; }
         KaijuEntity target = level().getEntitiesOfClass(KaijuEntity.class, getBoundingBox().inflate(220, 80, 220),
                         k -> k.isAlive() && !k.isDeadOrDying() && k.getEmerging() <= 0)
@@ -469,14 +471,17 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         double strike = spec.reach() * TitanUtil.K * 0.78;
         float want = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
         float off = Math.abs(Mth.wrapDegrees(want - getYRot()));
-        if (dist > strike + 7) {
-            getMoveControl().setWantedPosition(target.getX() - dx / dist * strike, target.getY(), target.getZ() - dz / dist * strike, 1.0);
-        } else if (dist < strike - 9) {                                          // too close: step back out of the clinch
-            getMoveControl().setWantedPosition(getX() - dx / dist * 12, getY(), getZ() - dz / dist * 12, 0.7);
-        } else {
-            getNavigation().stop();
-            getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0.0);
-        }
+        // drive it like a pilot would: always facing the kaiju, walking in, holding the striking distance, or backing off
+        // (the move control would turn the hull toward wherever it walks, so it is bypassed while fighting)
+        if (!npcDriving) { getNavigation().stop(); getMoveControl().setWantedPosition(getX(), getY(), getZ(), 0.0); }
+        npcDriving = true;
+        float wantDrive, wantStrafe = 0;
+        if (dist > strike + 7) wantDrive = (float) Math.min(1.0, (dist - strike) / 18.0);
+        else if (dist < strike - 9) wantDrive = -0.65f;                         // too close: step back out of the clinch
+        else { wantDrive = 0; wantStrafe = Mth.sin(tickCount / 45f + getId()) * 0.35f; }
+        if (off > 50) { wantDrive *= 0.25f; wantStrafe = 0; }                    // turn first, then walk
+        npcDrive += (wantDrive - npcDrive) * 0.15f;
+        npcStrafe += (wantStrafe - npcStrafe) * 0.1f;
         setYRot(Mth.approachDegrees(getYRot(), want, 4.5f));
         yBodyRot = getYRot();
         yHeadRot = getYRot();
@@ -499,7 +504,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     }
 
     /** No kaiju to fight: walk back to the post (where it was hired or landed) and stand guard. It doesn't tag along. */
+    private boolean npcDriving;
+    private float npcDrive, npcStrafe;
+
     private void npcIdle(ServerLevel sl) {
+        npcDriving = false;
         setLockId(-1);
         if (npcHome != null && distanceToSqr(Vec3.atBottomCenterOf(npcHome)) > 30 * 30) {
             getMoveControl().setWantedPosition(npcHome.getX() + 0.5, npcHome.getY(), npcHome.getZ() + 0.5, 0.8);
@@ -971,6 +980,10 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (isCarried()) {
             setDeltaMovement(Vec3.ZERO);
             return;
+        }
+        if (npcDriving && getControllingPassenger() == null && npcPilot()) {
+            setSpeed((float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * Config.MECH_SPEED_MULTIPLIER.get()));
+            input = new Vec3(npcStrafe, input.y, npcDrive);
         }
         super.travel(input);
     }
