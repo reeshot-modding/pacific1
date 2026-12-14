@@ -747,6 +747,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
 
     @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushable() { return false; }
+    /** Mechs wade through kaiju carcasses (and carve them with their weapons) rather than getting stuck on them. */
+    @Override public boolean canCollideWith(Entity other) { return !(other instanceof CarcassPart) && super.canCollideWith(other); }
     @Override public boolean isPushedByFluid() { return false; }
     @Override public boolean canBeLeashed(Player p) { return false; }
     @Override public boolean removeWhenFarAway(double d) { return false; }

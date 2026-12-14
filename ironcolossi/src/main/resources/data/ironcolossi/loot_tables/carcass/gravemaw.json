@@ -1,27 +1,24 @@
 {
- "type": "minecraft:entity",
+ "type": "minecraft:chest",
  "pools": [
   {
    "rolls": 1,
    "entries": [
     {
      "type": "minecraft:item",
-     "name": "ironcolossi:kaiju_crystal",
+     "name": "ironcolossi:kaiju_meat",
      "functions": [
       {
        "function": "minecraft:set_count",
        "count": {
-        "min": 8,
-        "max": 16
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 3
        }
       }
-     ]
-    }
-   ]
-  },
-  {
-   "rolls": 1,
-   "entries": [
+     ],
+     "weight": 6
+    },
     {
      "type": "minecraft:item",
      "name": "ironcolossi:kaiju_hide",
@@ -29,77 +26,58 @@
       {
        "function": "minecraft:set_count",
        "count": {
-        "min": 6,
-        "max": 12
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 2
        }
       }
-     ]
-    }
-   ]
-  },
-  {
-   "rolls": 1,
-   "entries": [
+     ],
+     "weight": 3
+    },
     {
      "type": "minecraft:item",
-     "name": "ironcolossi:kaiju_heart",
+     "name": "ironcolossi:kaiju_bone",
      "functions": [
       {
        "function": "minecraft:set_count",
        "count": {
+        "type": "minecraft:uniform",
         "min": 1,
-        "max": 1
+        "max": 2
        }
       }
-     ]
-    }
-   ]
-  },
-  {
-   "rolls": 1,
-   "entries": [
+     ],
+     "weight": 3
+    },
     {
      "type": "minecraft:item",
-     "name": "minecraft:netherite_scrap",
+     "name": "ironcolossi:kaiju_crystal",
      "functions": [
       {
        "function": "minecraft:set_count",
        "count": {
+        "type": "minecraft:uniform",
         "min": 1,
-        "max": 3
+        "max": 2
        }
       }
-     ]
-    }
-   ],
-   "conditions": [
-    {
-     "condition": "minecraft:random_chance",
-     "chance": 0.5
-    }
-   ]
-  },
-  {
-   "rolls": 1,
-   "entries": [
+     ],
+     "weight": 2
+    },
     {
      "type": "minecraft:item",
-     "name": "ironcolossi:abyssal_lure",
+     "name": "minecraft:slime_ball",
      "functions": [
       {
        "function": "minecraft:set_count",
        "count": {
+        "type": "minecraft:uniform",
         "min": 1,
-        "max": 1
+        "max": 2
        }
       }
-     ]
-    }
-   ],
-   "conditions": [
-    {
-     "condition": "minecraft:random_chance",
-     "chance": 0.35
+     ],
+     "weight": 2
     }
    ]
   }

@@ -5,8 +5,13 @@ import com.ironcolossi.entity.MechSpec;
 import com.ironcolossi.item.AbyssalLureItem;
 import com.ironcolossi.item.HangarKitItem;
 import com.ironcolossi.item.MechCoreItem;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
 import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -45,6 +50,16 @@ public class ModItems {
     public static final RegistryObject<Item> KAIJU_CRYSTAL = ITEMS.register("kaiju_crystal", () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
     public static final RegistryObject<Item> KAIJU_HIDE = ITEMS.register("kaiju_hide", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> KAIJU_HEART = ITEMS.register("kaiju_heart", () -> new Item(new Item.Properties().rarity(Rarity.RARE).fireResistant()));
+    // carved from kaiju carcasses
+    public static final RegistryObject<Item> KAIJU_MEAT = ITEMS.register("kaiju_meat", () -> new Item(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(5).saturationMod(0.3f).meat()
+                    .effect(() -> new MobEffectInstance(MobEffects.HUNGER, 400, 0), 0.4f).build())));
+    public static final RegistryObject<Item> COOKED_KAIJU_MEAT = ITEMS.register("cooked_kaiju_meat", () -> new Item(new Item.Properties()
+            .food(new FoodProperties.Builder().nutrition(10).saturationMod(0.9f).meat().build())));
+    public static final RegistryObject<Item> KAIJU_BONE = ITEMS.register("kaiju_bone", () -> new Item(new Item.Properties()));
+    /** Carves carcasses three times faster than anything else. */
+    public static final RegistryObject<Item> CARCASS_CLEAVER = ITEMS.register("carcass_cleaver",
+            () -> new SwordItem(Tiers.IRON, 4, -2.9f, new Item.Properties().durability(900)));
     public static final RegistryObject<Item> TITAN_ALLOY = ITEMS.register("titan_alloy", () -> new Item(new Item.Properties().fireResistant()));
     public static final RegistryObject<Item> REACTOR_CORE = ITEMS.register("reactor_core", () -> new Item(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 

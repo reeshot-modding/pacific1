@@ -18,7 +18,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Shared maths and effects for the giant entities. */
 public final class TitanUtil {
@@ -69,7 +71,21 @@ public final class TitanUtil {
             if (t.hurt(attacker.damageSources().mobAttack(attacker), damage)) dealt += damage;
             push(t, attacker.position(), knock, lift);
         }
+        hitCarcasses(attacker, box, damage);
         return dealt;
+    }
+
+    /** Mech blows that land on a kaiju carcass carve it (once per carcass per blow). Kaiju leave the dead alone. */
+    public static void hitCarcasses(Entity attacker, AABB box, float damage) {
+        if (attacker.level().isClientSide || attacker instanceof KaijuEntity) return;
+        Map<KaijuCarcassEntity, AABB> hit = new LinkedHashMap<>();
+        for (Entity e : attacker.level().getEntities((Entity) null, box, e -> e instanceof CarcassPart cp && cp.isActive())) {
+            CarcassPart part = (CarcassPart) e;
+            hit.putIfAbsent(part.getParent(), part.getBoundingBox());
+        }
+        Vec3 c = box.getCenter();
+        hit.forEach((carcass, pb) -> carcass.harvest(attacker, damage, KaijuCarcassEntity.Harvest.MECH,
+                new Vec3(Mth.clamp(c.x, pb.minX, pb.maxX), pb.maxY + 0.5, Mth.clamp(c.z, pb.minZ, pb.maxZ))));
     }
 
     /** Radial blast around a point: damage falls off with distance. */
@@ -83,6 +99,7 @@ public final class TitanUtil {
             t.hurt(attacker.damageSources().mobAttack(attacker), damage * f);
             push(t, c, knock * f, lift * f);
         }
+        hitCarcasses(attacker, box, damage * 0.6f);
     }
 
     public static void push(LivingEntity t, Vec3 from, double knock, double lift) {

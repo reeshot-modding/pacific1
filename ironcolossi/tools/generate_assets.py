@@ -19,6 +19,7 @@ from gen_anims import mech_anims, gravemaw_anims, cragback_anims, skyreaver_anim
 from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, parasite_anims
 from gen_real import build_real
 import gen_kaiju_real as real
+import gen_carcass
 
 DESC = {"visible_bounds_width": 90, "visible_bounds_height": 95, "visible_bounds_offset": [0, 40, 0]}
 
@@ -170,12 +171,60 @@ def drop_items():
     save(top, f"{ASSETS}/textures/block/repair_station_top.png")
 
 
+def carcass_items():
+    """Items carved from kaiju carcasses: raw and seared meat, bone, and the cleaver."""
+    d = f"{ASSETS}/textures/item"
+    yy, xx = np.mgrid[0:16, 0:16]
+    rng = np.random.default_rng(42)
+    def meat(cooked):
+        m = np.zeros((16, 16, 4), np.float32)
+        body = ((xx - 7.0) ** 2 / 36 + (yy - 8.5) ** 2 / 20) < 1
+        base = np.array([150, 62, 34] if cooked else [176, 46, 52], np.float32)
+        m[body, :3] = base * (0.85 + 0.3 * rng.random((16, 16)))[body][:, None]
+        m[body, 3] = 255
+        stripe = body & (((xx + yy * 2) % 5) == 0)
+        m[stripe, :3] = (110, 40, 22) if cooked else (220, 120, 120)
+        rind = body & ~(((xx - 7.0) ** 2 / 25 + (yy - 8.5) ** 2 / 12.5) < 1)
+        m[rind, :3] = (88, 40, 24) if cooked else (60, 92, 86)          # leftover hide on the edge
+        bone = ((xx - 12.5) ** 2 + (yy - 5) ** 2) < 3.2
+        m[bone] = (232, 222, 198, 255)
+        m[((xx - 13.5) ** 2 + (yy - 4) ** 2) < 1.2] = (250, 244, 228, 255)
+        return m
+    save(meat(False), f"{d}/kaiju_meat.png")
+    save(meat(True), f"{d}/cooked_kaiju_meat.png")
+    b = np.zeros((16, 16, 4), np.float32)                  # a heavy knuckled bone, drawn on the diagonal
+    t = (xx + yy) / 2.0
+    shaft = (np.abs(xx - yy) < 2.2) & (t > 3) & (t < 13)
+    b[shaft] = (226, 214, 190, 255)
+    for cx, cy in ((3, 3), (12, 12)):
+        for ox, oy in ((-1.6, 1.2), (1.2, -1.6)):
+            b[((xx - cx - ox) ** 2 + (yy - cy - oy) ** 2) < 3.4] = (236, 226, 204, 255)
+    edge = (b[..., 3] > 0) & ((np.roll(b[..., 3], -1, 0) == 0) | (np.roll(b[..., 3], -1, 1) == 0))
+    b[edge, :3] = (160, 146, 120)
+    b[shaft & (np.abs(xx - yy) < 0.6), :3] = (246, 240, 224)
+    save(b, f"{d}/kaiju_bone.png")
+    c = np.zeros((16, 16, 4), np.float32)                  # cleaver: broad iron blade on a bone handle
+    blade = (yy >= 1) & (yy <= 8) & (xx >= 5) & (xx <= 14) & (xx - 5 >= (yy - 1) * 0.3)
+    c[blade] = (186, 192, 198, 255)
+    c[blade & (yy == 8)] = (230, 236, 240, 255)               # sharpened edge
+    c[blade & (yy <= 2)] = (132, 138, 146, 255)
+    c[(yy >= 2) & (yy <= 3) & (xx >= 11) & (xx <= 12)] = (60, 64, 70, 255)   # hanging hole
+    handle = (np.abs((15 - xx) - (yy - 9) * 0.0 - 11) < 1.2) & (yy >= 8) & (yy <= 15)
+    handle = (np.abs(xx - (6 - (yy - 8) * 0.55)) < 1.3) & (yy >= 8) & (yy <= 15)
+    c[handle] = (226, 214, 190, 255)
+    c[handle & (yy % 2 == 0)] = (190, 176, 150, 255)
+    save(c, f"{d}/carcass_cleaver.png")
+
+
 MECHS = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath, "skylance": skylance, "emberclad": emberclad}
 # Kaiju use the realistic sculpt + solid-texture pipeline (gen_real.py / gen_kaiju_real.py); mechs keep block style.
 KAIJU = {"gravemaw": (real.gravemaw, gravemaw_anims), "cragback": (real.cragback, cragback_anims),
          "skyreaver": (real.skyreaver, skyreaver_anims), "tidewrath": (real.tidewrath, tidewrath_anims),
          "magmaroth": (real.magmaroth, magmaroth_anims), "broodmother": (real.broodmother, broodmother_anims),
          "parasite": (real.parasite, parasite_anims)}
+
+# How much there is to harvest from each corpse (a diamond sword hit takes about 7, a mech punch 40-80).
+CARCASS_MASS = {"gravemaw": 600, "cragback": 800, "skyreaver": 450, "tidewrath": 550, "magmaroth": 700, "broodmother": 500}
 
 if __name__ == "__main__":
     for name, fn in MECHS.items():
@@ -185,9 +234,13 @@ if __name__ == "__main__":
         core_item(name, pal)
     for name, (fn, anims) in KAIJU.items():
         sculpt, pal = fn()
-        bones = build_real(name, sculpt, pal)
+        corpse = name in CARCASS_MASS
+        bones = build_real(name, sculpt, pal, stages=gen_carcass.stage_textures if corpse else None)
         anims({b["name"] for b in bones})
+        if corpse:
+            gen_carcass.finish(name, CARCASS_MASS[name])
     block_textures()
     other_items()
     drop_items()
+    carcass_items()
     print("assets generated")

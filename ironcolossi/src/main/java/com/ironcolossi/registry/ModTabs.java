@@ -27,6 +27,10 @@ public class ModTabs {
                 out.accept(ModItems.KAIJU_CRYSTAL.get());
                 out.accept(ModItems.KAIJU_HIDE.get());
                 out.accept(ModItems.KAIJU_HEART.get());
+                out.accept(ModItems.KAIJU_MEAT.get());
+                out.accept(ModItems.COOKED_KAIJU_MEAT.get());
+                out.accept(ModItems.KAIJU_BONE.get());
+                out.accept(ModItems.CARCASS_CLEAVER.get());
                 out.accept(ModItems.TITAN_ALLOY.get());
                 out.accept(ModItems.REACTOR_CORE.get());
                 out.accept(ModItems.HANGAR_KIT.get());

@@ -1,0 +1,10 @@
+{
+ "type": "minecraft:smoking",
+ "category": "food",
+ "ingredient": {
+  "item": "ironcolossi:kaiju_meat"
+ },
+ "result": "ironcolossi:cooked_kaiju_meat",
+ "experience": 0.35,
+ "cookingtime": 100
+}

@@ -324,9 +324,22 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         return amount;
     }
 
+    private float deathYawFrom, deathYawTo;
+
     @Override
     protected void tickDeath() {
         ++deathTime;
+        if (deathTime == 1) {
+            deathYawFrom = getYRot();
+            deathYawTo = KaijuCarcassEntity.snap(getYRot());
+        }
+        if (deathTime <= 40) {                    // settle onto a quarter turn as it falls, so the carcass lines up
+            float t = deathTime / 40f;
+            float yaw = Mth.rotLerp(t * t * (3 - 2 * t), deathYawFrom, deathYawTo);
+            setYRot(yaw);
+            yBodyRot = yaw;
+            yHeadRot = yaw;
+        }
         if (!(level() instanceof ServerLevel sl)) return;
         if (deathTime == 40) {
             ModNetwork.shake(sl, position(), 2.2f, 220);
@@ -335,11 +348,16 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         }
         if (deathTime % 5 == 0) TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 20, 0), 20, 12, 12, 12, 0.05);
         if (deathTime >= 90 && !isRemoved()) {
-            TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 15, 0), 400, 20, 12, 30, 0.1);
+            TitanUtil.particles(sl, ParticleTypes.POOF, position().add(0, 6, 0), 120, 20, 4, 30, 0.05);
             level().playSound(null, getX(), getY(), getZ(), net.minecraft.sounds.SoundEvents.ENDER_DRAGON_DEATH, SoundSource.HOSTILE, 6f, 0.6f);
+            KaijuCarcassEntity.spawn(sl, this, deathYawTo);       // the body stays until someone clears it
             remove(RemovalReason.KILLED);
         }
     }
+
+    /** Kaiju drop nothing when they die: the loot is in the carcass they leave behind. */
+    @Override
+    protected void dropFromLootTable(DamageSource source, boolean byPlayer) {}
 
     // ------------------------------------------------------------------ damage, boss bar, misc
     @Override
@@ -384,6 +402,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     @Override public boolean causeFallDamage(float d, float m, DamageSource s) { return false; }
     @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushable() { return false; }
+    /** Giants step over carcasses instead of snagging on them; people and small mobs still bump into them. */
+    @Override public boolean canCollideWith(Entity other) { return !(other instanceof CarcassPart) && super.canCollideWith(other); }
     @Override public boolean isPushedByFluid() { return false; }
     @Override public boolean canBeLeashed(Player p) { return false; }
     @Override public boolean removeWhenFarAway(double d) { return false; }

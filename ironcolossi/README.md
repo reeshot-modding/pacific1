@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.5.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.6.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -37,6 +37,45 @@ The **Abyssal Lure** summons a random one. Each also has a spawn egg.
 - Below 40% health they **enrage**: faster, attacking twice as often, glowing.
 - They bleed glowing ichor when hit.
 - Projectile hits near the head deal **+60% damage** and show "WEAK POINT HIT".
+
+### Kaiju carcasses (v0.6)
+A dead kaiju no longer vanishes. It collapses and leaves its **body lying where it fell**. The body never despawns; it stays until you clear it yourself, and **all the kaiju loot is inside it**.
+
+- **The body is solid.** You can climb on it and it blocks your path. Mechs and other kaiju wade through it.
+- **Hit it to carve it.** Every swing cuts material off and drops loot where you hit:
+  - common drops: kaiju meat, hide, bones and crystals;
+  - plus one extra item per kaiju: acid slime (Gravemaw), amethyst (Cragback), phantom membrane (Skyreaver), prismarine crystals (Tidewrath), magma cream (Magmaroth) or silk (Broodmother).
+- **What you hit with matters.** The action bar shows how much of the body is left.
+
+  | Tool | Cutting speed | Loot |
+  |---|---|---|
+  | Fist | normal | full |
+  | Sword | ×1.3 | full |
+  | Axe | ×1.7 | full |
+  | **Carcass Cleaver** | ×3 | full |
+  | Mech weapon | fast | 60% |
+  | Explosion or arrow | — | about 35% |
+  | Fire | fastest | none |
+
+  Harvesting by hand wears down your tool.
+- **The body changes as you work.** It goes from fresh, to torn open, to gutted with the ribs showing, to bleached bones. Wing membranes and fins tear into holes.
+- **The final blow** breaks the remains apart and drops the big prizes: the **Kaiju Heart**, a bundle of crystals and bones, sometimes netherite scrap and sometimes an Abyssal Lure.
+- **Fresh corpses:** they drip ichor and their glowing parts fade out. Magmaroth's body smoulders for a few minutes. After a while flies gather.
+- **Broodmother:** her egg sac isn't quite dead. Carving her sometimes releases Parasites.
+- **Creative mode:** sneak and hit to remove a carcass instantly.
+
+**New items**
+
+| Item | Use |
+|---|---|
+| Raw Kaiju Meat | Food. Can give you Hunger. |
+| Seared Kaiju Steak | Cook raw meat in a furnace, smoker or campfire. Fills 10 hunger points (5 drumsticks). |
+| Kaiju Bone | Crafts into 6 bone meal. |
+| Carcass Cleaver | 3 iron ingots + 2 kaiju bones (shaped like an axe). Carves carcasses three times faster. |
+
+Loot tables are in `data/ironcolossi/loot_tables/carcass/`:
+- `<kaiju>.json` is rolled for each chunk carved;
+- `<kaiju>_remains.json` is the final prize.
 
 **Kaiju Breaches:** at nightfall there's a chance a random kaiju surfaces about 140 blocks from a random player, with a 10-second warning. The defaults are 20% per night, starting after day 3. You can change or disable this in `config/ironcolossi-common.toml`.
 
@@ -120,7 +159,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.5.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.6.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.

@@ -1,5 +1,7 @@
 package com.ironcolossi.registry;
 
+import com.ironcolossi.entity.KaijuCarcassEntity;
+
 import com.ironcolossi.IronColossi;
 import com.ironcolossi.entity.CragbackEntity;
 import com.ironcolossi.entity.GravemawEntity;
@@ -68,6 +70,9 @@ public class ModEntities {
             () -> EntityType.Builder.of(ParasiteEntity::new, MobCategory.MONSTER)
                     .sized(1.2f, 0.7f).clientTrackingRange(8).build("parasite"));
 
+    public static final RegistryObject<EntityType<KaijuCarcassEntity>> KAIJU_CARCASS = ENTITIES.register("kaiju_carcass",
+            () -> EntityType.Builder.<KaijuCarcassEntity>of(KaijuCarcassEntity::new, MobCategory.MISC)
+                    .sized(2f, 2f).clientTrackingRange(20).updateInterval(3).fireImmune().build("kaiju_carcass"));
     public static final RegistryObject<EntityType<TitanProjectile>> TITAN_PROJECTILE = ENTITIES.register("titan_projectile",
             () -> EntityType.Builder.<TitanProjectile>of(TitanProjectile::new, MobCategory.MISC)
                     .sized(2.5f, 2.5f).clientTrackingRange(16).updateInterval(1)

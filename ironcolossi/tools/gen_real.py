@@ -488,7 +488,9 @@ def _pack(cubes, D, max_w):
     return pos, th
 
 
-def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4):
+def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4, stages=None):
+    """stages: optional fn(mat, P, N, ao, col, glow, pal) -> list of RGBA arrays (one per extra texture variant),
+    written as <name>_carcass1.png ... at half resolution (used for the kaiju corpse decay stages)."""
     bones = sc.bones
     cubes = [c for b in bones for c in b["cubes"]]
     area = sum(face_extent(f, c["size"])[0] * face_extent(f, c["size"])[1] for c in cubes for f in FACES)
@@ -526,6 +528,7 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4)
             b = batches.setdefault(c["mat"], {"P": [], "N": [], "U": [], "V": [], "X": [], "Y": []})
             b["P"].append(P); b["N"].append(N); b["U"].append(u); b["V"].append(v)
             b["X"].append(px + ii.ravel()); b["Y"].append(py + jj.ravel())
+    variants = None
     for mat, b in batches.items():
         P = np.concatenate(b["P"]); N = np.concatenate(b["N"])
         ao = occ.ao(P, N)
@@ -533,6 +536,12 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4)
         X = np.concatenate(b["X"]); Y = np.concatenate(b["Y"])
         rgb[Y, X] = col
         glow[Y, X] = gl
+        if stages is not None:
+            outs = stages(mat, P, N, ao, col, gl, pal)
+            if variants is None:
+                variants = [np.zeros((th, tw, 4), np.float32) for _ in outs]
+            for v, o in zip(variants, outs):
+                v[Y, X] = o
     # bleed colours one texel into the padding to avoid dark seams
     filled = np.zeros((th, tw), bool)
     for (ci, f), (px, py, w, h) in pos.items():
@@ -550,6 +559,13 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4)
     gl = np.dstack([rgb8, (glow * 255).astype(np.uint8)])
     gl[~glow] = 0
     Image.fromarray(gl).save(f"{ASSETS}/textures/entity/{name}_glowmask.png")
+    if variants is not None:
+        for i, v in enumerate(variants, 1):
+            for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):     # bleed into padding like the base texture
+                src = np.roll(np.roll(filled, dy, 0), dx, 1)
+                take = src & ~filled
+                v[take] = np.roll(np.roll(v, dy, 0), dx, 1)[take]
+            Image.fromarray(half_cutout(v)).save(f"{ASSETS}/textures/entity/{name}_carcass{i}.png")
     # geometry json
     out_bones = []
     for b in bones:
@@ -588,6 +604,19 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4)
     return bones
 
 
+def half_cutout(v):
+    """Halve an RGBA float texture: colour = mean of opaque texels, alpha = opaque if at least 2 of 4 are."""
+    h, w = v.shape[0] // 2, v.shape[1] // 2
+    q = v[:h * 2, :w * 2].reshape(h, 2, w, 2, 4)
+    a = (q[..., 3] > 127).astype(np.float32)
+    n = a.sum((1, 3))
+    rgb = (q[..., :3] * a[..., None]).sum((1, 3)) / np.maximum(n, 1)[..., None]
+    rgb_all = q[..., :3].mean((1, 3))
+    rgb = np.where((n > 0)[..., None], rgb, rgb_all)
+    alpha = np.where(n >= 2, 255, 0)
+    return np.dstack([rgb, alpha]).clip(0, 255).astype(np.uint8)
+
+
 # =============================================================================== preview rasteriser (GeckoLib vertex/UV rules)
 QUADS = {  # vertex corner codes: (x: 0=min 1=max, y, z) in GeckoLib order, uv corner per vertex
     "west":  [(0, 1, 1), (0, 1, 0), (0, 0, 0), (0, 0, 1)],
@@ -600,8 +629,12 @@ QUADS = {  # vertex corner codes: (x: 0=min 1=max, y, z) in GeckoLib order, uv c
 UVS = [(1, 0), (0, 0), (0, 1), (1, 1)]   # (u+uSize, v), (u, v), (u, v+vSize), (u+uSize, v+vSize)
 
 
-def preview_real(name, cubes, pos, tex, glow, size=520):
-    views = [("front", 0, 10), ("three_quarter", 35, 12), ("side", 90, 8)]
+def preview_real(name, cubes, pos, tex, glow, size=520, mats=None, out_path=None, views=None, alpha=None):
+    """mats: optional 4x4 internal-space matrix per cube (posed bones); alpha: optional cut-out mask (h x w)."""
+    views = views or [("front", 0, 10), ("three_quarter", 35, 12), ("side", 90, 8)]
+    def posed(ci, P):
+        if mats is None: return P
+        return (np.c_[P, np.ones(len(P))] @ mats[ci].T)[:, :3]
     panels = []
     for vname, yaw, pitch in views:
         img = np.zeros((size, size, 3), np.float32)
@@ -613,7 +646,7 @@ def preview_real(name, cubes, pos, tex, glow, size=520):
         Ry = np.array([[cy, 0, -sy], [0, 1, 0], [sy, 0, cy]])
         Rp = np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]])
         M = Rp @ Ry
-        allp = np.concatenate([corners(c) for c in cubes]) @ M.T
+        allp = np.concatenate([posed(ci, corners(c)) for ci, c in enumerate(cubes)]) @ M.T
         lo, hi = allp.min(0), allp.max(0)
         scale = (size - 20) / max(hi[0] - lo[0], hi[1] - lo[1])
         L0 = np.array([0.2, 1.0, -0.7]); L0 /= np.linalg.norm(L0)
@@ -623,7 +656,7 @@ def preview_real(name, cubes, pos, tex, glow, size=520):
             for f, verts in QUADS.items():
                 px, py, w, h = pos[(ci, f)]
                 V3 = np.array([[(mx if cx else mn)[0], (mx if cyy else mn)[1], (mx if cz else mn)[2]] for cx, cyy, cz in verts])
-                V3 = (V3 - piv) @ R.T + piv
+                V3 = posed(ci, (V3 - piv) @ R.T + piv)
                 Vc = V3 @ M.T
                 nrm = np.cross(Vc[1] - Vc[0], Vc[2] - Vc[0])
                 if np.linalg.norm(nrm) < 1e-9: continue
@@ -656,11 +689,16 @@ def preview_real(name, cubes, pos, tex, glow, size=520):
                     U = (a * us[0, 0] + b * us[1, 0] + cc * us[2, 0])[m][closer]
                     Vv = (a * us[0, 1] + b * us[1, 1] + cc * us[2, 1])[m][closer]
                     ui = np.clip(U.astype(int), px, px + w - 1); vi = np.clip(Vv.astype(int), py, py + h - 1)
+                    Yc, Xc, dzc = Y[closer], X[closer], dz[closer]
+                    if alpha is not None:
+                        keep = alpha[vi, ui]
+                        ui, vi, Yc, Xc, dzc = ui[keep], vi[keep], Yc[keep], Xc[keep], dzc[keep]
                     col = tex[vi, ui].astype(np.float32)
                     k = np.where(glow[vi, ui], 1.0, shade_k)
-                    img[Y[closer], X[closer]] = col * k[:, None]
-                    zbuf[Y[closer], X[closer]] = dz[closer]
+                    img[Yc, Xc] = col * k[:, None]
+                    zbuf[Yc, Xc] = dzc
         panels.append(img.clip(0, 255).astype(np.uint8))
     out = Image.fromarray(np.concatenate(panels, 1))
     os.makedirs(os.path.join(ROOT, "preview"), exist_ok=True)
-    out.save(os.path.join(ROOT, "preview", name + ".png"))
+    out.save(out_path or os.path.join(ROOT, "preview", name + ".png"))
+    return out
