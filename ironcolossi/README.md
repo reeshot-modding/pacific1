@@ -1,4 +1,4 @@
-# Iron Colossi — Forge 1.20.1 mod (v0.3.0)
+# Iron Colossi — Forge 1.20.1 mod (v0.4.0)
 
 Giant mech vs. giant monster combat. Version 0.1 has one pilotable mech and one monster.
 Both are original designs, more than 80 blocks tall, animated with GeckoLib.
@@ -26,6 +26,34 @@ The **Abyssal Lure** summons a random one. Each also has a spawn egg.
 | Gravemaw | Hunched crystal-backed brute: claws, bite, 360° tail sweep, acid barrage, roar, charge |
 | Cragback | Quadruped with a crystal rock shell: tusk gore, club-tail swing, rearing slam, crystal eruptions under its target, shard volley, bulldozer charge |
 | Skyreaver | Huge storm-winged flyer: circles high above, then dives, blasts a wing gale, breathes a lightning beam, rakes with its talons, shrieks |
+| Tidewrath | Sea serpent rearing behind a glowing hood: lunging strike, water geysers under its prey, whirling tail coil, blinding hood pulse. Very fast in water |
+| Magmaroth | Volcanic brute: haymakers, overhead smash, lava breath, expanding ring of fire, and back-volcano eruptions that rain magma bombs |
+| Broodmother | Six-legged brood horror: pincers, webbing that slows mechs, pounces, and swarms of **Parasites** (small poisonous crawlers that hunt players on foot) |
+
+**All kaiju:**
+- Below 40% health they **enrage**: faster, attacking twice as often, glowing.
+- They bleed glowing ichor when hit.
+- Projectile hits near the head deal **+60% damage** and show "WEAK POINT HIT".
+
+**Kaiju Breaches:** at nightfall there's a chance a random kaiju surfaces about 140 blocks from a random player, with a 10-second warning. The defaults are 20% per night, starting after day 3. You can change or disable this in `config/ironcolossi-common.toml`.
+
+### Survival progression
+Kaiju drop:
+- 8-16 **Kaiju Crystals**
+- 6-12 **Kaiju Hide**
+- a **Kaiju Heart**
+- sometimes netherite scrap or another lure
+
+| Item | Recipe |
+|---|---|
+| Titan Alloy (x2) | iron blocks + diamonds + redstone blocks + netherite scrap, *or* iron blocks + kaiju hide + a kaiju crystal |
+| Reactor Core | 4 titan alloy + 4 sea lanterns + heart of the sea, *or* kaiju heart + 2 titan alloy + kaiju crystal |
+| Mech Cores | 6 titan alloy + reactor core + 2 themed items (blaze rod & smooth sandstone; anvil & mossy cobblestone; phantom membrane & quartz block; magma block & nether bricks) |
+| Abyssal Lure | prismarine shards + bone blocks + eye of ender, *or* 2 kaiju crystals + ender pearl |
+| Hangar Kit | 3 titan alloy + 5 iron blocks + map |
+| Mech Repair Station | 4 titan alloy + anvil + 3 iron blocks. Heals any mech within 40 blocks. Every hangar has four |
+
+Mechs smoke, spark and finally burn as their hull gets low.
 
 ### Piloting controls
 
@@ -89,7 +117,7 @@ You need **JDK 17**. Get Eclipse Temurin 17 if you don't have it.
    - Mac/Linux: `./gradlew build`
 
    The first build downloads Minecraft, Forge and GeckoLib, so it takes several minutes.
-3. The mod jar ends up in `build/libs/ironcolossi-0.3.0.jar`.
+3. The mod jar ends up in `build/libs/ironcolossi-0.4.0.jar`.
 4. Put that jar **and GeckoLib for Forge 1.20.1 (4.4.9 or newer)** in your `.minecraft/mods` folder. GeckoLib is on CurseForge and Modrinth.
 
 To test without installing anything, run `gradlew runClient`.
