@@ -435,6 +435,28 @@
       }
     ]
   },
+  "arc_crackle": {
+    "subtitle": "subtitles.ironcolossi.arc_crackle",
+    "sounds": [
+      {
+        "name": "ironcolossi:arc_crackle1",
+        "attenuation_distance": 128
+      },
+      {
+        "name": "ironcolossi:arc_crackle2",
+        "attenuation_distance": 128
+      }
+    ]
+  },
+  "finisher_crunch": {
+    "subtitle": "subtitles.ironcolossi.finisher_crunch",
+    "sounds": [
+      {
+        "name": "ironcolossi:finisher_crunch",
+        "attenuation_distance": 96
+      }
+    ]
+  },
   "railgun_charge": {
     "subtitle": "subtitles.ironcolossi.railgun_charge",
     "sounds": [
@@ -563,6 +585,49 @@
       {
         "name": "ironcolossi:kaiju_quake2",
         "attenuation_distance": 160
+      }
+    ]
+  },
+  "voltspine_roar": {
+    "subtitle": "subtitles.ironcolossi.voltspine_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:voltspine_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:voltspine_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "voltspine_snarl": {
+    "subtitle": "subtitles.ironcolossi.voltspine_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:voltspine_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:voltspine_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:voltspine_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "voltspine_pain": {
+    "subtitle": "subtitles.ironcolossi.voltspine_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:voltspine_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:voltspine_pain2",
+        "attenuation_distance": 56
       }
     ]
   },
@@ -821,6 +886,24 @@
       {
         "name": "ironcolossi:broodmother_pain2",
         "attenuation_distance": 56
+      }
+    ]
+  },
+  "music_battle": {
+    "subtitle": "subtitles.ironcolossi.music_battle",
+    "sounds": [
+      {
+        "name": "ironcolossi:music_battle",
+        "stream": true
+      }
+    ]
+  },
+  "music_enraged": {
+    "subtitle": "subtitles.ironcolossi.music_battle",
+    "sounds": [
+      {
+        "name": "ironcolossi:music_enraged",
+        "stream": true
       }
     ]
   }

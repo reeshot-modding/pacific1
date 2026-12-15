@@ -179,6 +179,52 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 3f), local(0, 40, -10), 60, 6, 10, 6, 0.4);
     }
 
+    // ------------------------------------------------------------------ v0.13 finishers
+    private int finisher = -1, finishTick;
+    public static final int FINISH_HIT = 34, FINISH_KILL = 52;
+
+    /** Low, reeling and in reach: a mech can finish it off (middle click). */
+    public boolean canBeFinished() {
+        return isAlive() && getEmerging() <= 0 && finisher < 0 && getHealth() < getMaxHealth() * 0.15f && (isStaggered() || isHeld());
+    }
+
+    public boolean isBeingFinished() { return finisher >= 0; }
+
+    public void beginFinished(MechEntity m) {
+        interrupt();
+        if (grappleMech >= 0) releaseGrapple();
+        finisher = m.getId();
+        finishTick = 0;
+        staggerTicks = 0;
+        entityData.set(STUNNED, false);
+        setDeltaMovement(Vec3.ZERO);
+        triggerAnim("attack", "finished");
+        playAt(ModSounds.voice(kaijuId(), "pain"), 10f, 0.9f);
+    }
+
+    private void tickFinished() {
+        int t = ++finishTick;
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+        Entity e = level().getEntity(finisher);
+        if (!(e instanceof MechEntity m) || !m.isAlive()) { finisher = -1; return; }
+        turnToward(m.getX(), m.getZ(), 6f);
+        if (!(level() instanceof ServerLevel sl)) return;
+        if (t == 14) playAt(ModSounds.voice(kaijuId(), "snarl"), 10f, 0.8f);
+        if (t == FINISH_HIT) {
+            Vec3 c = position().add(0, getBbHeight() * 0.45, 0);
+            sl.playSound(null, c.x, c.y, c.z, ModSounds.FINISHER_CRUNCH.get(), SoundSource.HOSTILE, 12f, 1f);
+            TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 4f), c, 240, 6, 6, 6, 0.8);
+            TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, c, 2, 2, 2, 2, 0);
+            ModNetwork.shake(sl, c, 2.0f, 200);
+        }
+        if (t == FINISH_KILL) {
+            finisher = -1;
+            roarSound();
+            hurt(damageSources().mobAttack(m), 1.0e7f);
+            if (isAlive()) setHealth(0f);
+        }
+    }
+
     /** A light hit: a quick recoil if it isn't busy attacking (big attacks have super armour). */
     public void flinch() {
         if (!isAlive() || isHeld() || currentAttack != null || staggerTicks > 0 || tickCount - lastFlinch < 16 || level().isClientSide) return;
@@ -320,6 +366,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         cooldowns.replaceAll((k, v) -> Math.max(0, v - (isEnraged() ? 2 : 1)));
         if (!isEnraged() && getHealth() < getMaxHealth() * 0.4f && isAlive()) enrage();
         if (getEmerging() > 0) { tickEmerge(); return; }
+        if (finisher >= 0) { tickFinished(); return; }
         if (isHeld() || thrownBy >= 0) return;               // dangling from a mech's hands or flying through the air
         if (staggerTicks > 0) {
             if (--staggerTicks == 0) {

@@ -178,5 +178,12 @@
   "subtitles.ironcolossi.magmaroth_pain": "Magmaroth shrieks in pain",
   "subtitles.ironcolossi.broodmother_roar": "Broodmother roars",
   "subtitles.ironcolossi.broodmother_snarl": "Broodmother snarls",
-  "subtitles.ironcolossi.broodmother_pain": "Broodmother shrieks in pain"
+  "subtitles.ironcolossi.broodmother_pain": "Broodmother shrieks in pain",
+  "entity.ironcolossi.voltspine": "Voltspine",
+  "item.ironcolossi.voltspine_spawn_egg": "Voltspine Spawn Egg",
+  "subtitles.ironcolossi.arc_crackle": "Lightning crackles",
+  "subtitles.ironcolossi.finisher_crunch": "Bone-crushing finisher",
+  "subtitles.ironcolossi.voltspine_roar": "Voltspine roars",
+  "subtitles.ironcolossi.voltspine_snarl": "Voltspine snarls",
+  "subtitles.ironcolossi.voltspine_pain": "Voltspine shrieks in pain"
 }

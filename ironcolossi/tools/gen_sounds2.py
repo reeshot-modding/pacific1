@@ -142,7 +142,29 @@ def v_broodmother(kind, rng):
     return finish(reverb(sat(x, 1.8), 2.4 if kind == "roar" else 1.4, 0.28, rng))
 
 
-VOICES = {"gravemaw": v_gravemaw, "cragback": v_cragback, "skyreaver": v_skyreaver, "tidewrath": v_tidewrath,
+def v_voltspine(kind, rng):
+    """Storm lizard: a hissing, rattling roar with an electric buzz riding on it and arcs snapping around it."""
+    n = int(SR * {"roar": 4.2, "snarl": 1.2, "pain": 1.6}[kind])
+    t = _t(n)
+    if kind == "roar":
+        f0 = curve(n, [(0, 90), (0.2, 170), (0.6, 150), (1, 80)])
+        open_ = [0.3, 0.9, 1.0, 0.7, 0.2]
+    elif kind == "snarl":
+        f0 = curve(n, [(0, 120), (0.3, 210), (1, 130)])
+        open_ = [0.4, 1.0, 0.3]
+    else:
+        f0 = curve(n, [(0, 200), (0.15, 340), (1, 150)])
+        open_ = [0.6, 1.0, 0.4]
+    x = voice(n, f0, rng, open_, rough=0.5, breath=1.1, bright=1.4, jitter=0.07, sub=0.4)
+    hum = osc(np.full(n, 58.0) + 6 * np.sin(2 * np.pi * 0.7 * t), "square") * 0.3
+    buzz = x * (0.75 + 0.25 * np.sign(np.sin(2 * np.pi * 116 * t)))            # mains-like buzz gating the voice
+    rattle = band(rng.normal(size=n), 2500, 9000) * am(n, rng, 30, 80, 0.9) * 0.4
+    arcs = crackle(n, 260, rng, 2500, 11000, 0.0008, curve(n, [(0, 0.3), (0.3, 1), (1, 0.4)])) * 2.4
+    shape = curve(n, [(0, 0), (0.06, 1), (0.75, 0.85), (1, 0)])
+    return finish(reverb(sat((buzz + hum) * shape * 1.3, 2.2) + (rattle + arcs * 0.4) * shape, 2.8 if kind == "roar" else 1.6, 0.3, rng))
+
+
+VOICES = {"voltspine": v_voltspine, "gravemaw": v_gravemaw, "cragback": v_cragback, "skyreaver": v_skyreaver, "tidewrath": v_tidewrath,
           "magmaroth": v_magmaroth, "broodmother": v_broodmother}
 
 
@@ -283,7 +305,32 @@ def kaiju_quake(seed):
     return finish(reverb(sat(boom + body + roll, 2.0) + crack * 0.2, 4.0, 0.38, rng))
 
 
+def arc_crackle(seed):
+    """Voltspine's lightning: a tearing electrical rip with sharp snaps and a thunder tail."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 2.6)
+    t = _t(n)
+    rip = band(rng.normal(size=n), 1500, 12000) * am(n, rng, 40, 200, 0.9) * curve(n, [(0, 0), (0.02, 1), (0.5, 0.7), (1, 0)])
+    snaps = crackle(n, 600, rng, 2000, 12000, 0.0006, curve(n, [(0, 1), (0.6, 0.5), (1, 0)])) * 3.0
+    thunder = band(rng.normal(size=n), 30, 300) * curve(n, [(0, 0), (0.1, 1), (1, 0)]) * 0.9
+    return finish(reverb(sat(rip * 0.6 + thunder, 1.8) + snaps * 0.5, 2.5, 0.3, rng))
+
+
+def finisher_crunch(seed):
+    """Finisher: a wet, metallic crunch as the fist goes through, then a long ringing groan."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 3.2)
+    t = _t(n)
+    crunch = crackle(n, 3000, rng, 200, 4000, 0.004, env(n, 0.002, 0.25)) * 2.2
+    squelch = band(rng.normal(size=n), 120, 900) * env(n, 0.005, 0.18) * 1.4
+    thump = osc(50 * np.exp(-t * 3) + 26) * env(n, 0.002, 0.45) * 1.6
+    groan = partials(n, [97, 151, 233, 389], [1.6, 1.2, 0.9, 0.6], [0.5, 0.4, 0.3, 0.2], rng, 1.2)
+    return finish(reverb(sat(crunch + squelch + thump, 2.0) + groan * 0.4, 3.0, 0.32, rng))
+
+
 SOUNDS2 = {
+    "arc_crackle": (arc_crackle, 2, 128, "Lightning crackles"),
+    "finisher_crunch": (finisher_crunch, 1, 96, "Bone-crushing finisher"),
     "railgun_charge": (railgun_charge, 1, 40, "Railgun charges"),
     "railgun_fire": (railgun_fire, 2, 96, "Railgun fires"),
     "rotary_spin": (rotary_spin, 1, 40, "Rotary cannon spins up"),

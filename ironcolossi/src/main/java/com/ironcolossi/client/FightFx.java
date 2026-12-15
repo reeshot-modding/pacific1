@@ -122,6 +122,16 @@ public final class FightFx {
                 play(ModSounds.MECH_ALARM.get(), 1f, 0.9f);
                 if (mech != null) ClientShake.addFrom(null, mech.position(), 1.4f, 80);
             }
+            case FightPacket.FINISHER -> {
+                banner("FINISHER", 0xFFB347);
+                prompt = null;
+                if (mech != null) ClientShake.addFrom(null, mech.position(), 0.8f, 80);
+            }
+            case FightPacket.OVERLOAD -> {
+                banner("SYSTEMS OVERLOADED", 0x7AD0FF);
+                hitTime = t; hitStrength = 0.8f;
+                play(ModSounds.MECH_ALARM.get(), 1f, 1.5f);
+            }
             case FightPacket.SEIZED -> {
                 banner("SEIZED", RED);
                 prompt = null;

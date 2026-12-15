@@ -30,7 +30,7 @@ public final class KaijuBreaches {
 
     public static List<EntityType<? extends KaijuEntity>> types() {
         return List.of(ModEntities.GRAVEMAW.get(), ModEntities.CRAGBACK.get(), ModEntities.SKYREAVER.get(),
-                ModEntities.TIDEWRATH.get(), ModEntities.MAGMAROTH.get(), ModEntities.BROODMOTHER.get());
+                ModEntities.TIDEWRATH.get(), ModEntities.MAGMAROTH.get(), ModEntities.BROODMOTHER.get(), ModEntities.VOLTSPINE.get());
     }
 
     public static void tick(MinecraftServer server) {

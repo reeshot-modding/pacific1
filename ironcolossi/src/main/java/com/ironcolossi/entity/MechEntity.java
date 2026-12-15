@@ -114,6 +114,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     private static final EntityDataAccessor<Integer> CLINCH_HITS = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     /** Ticks left locked in a kaiju's grip while it wrenches an arm off (no control). */
     private static final EntityDataAccessor<Integer> SEIZED = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** Ticks left in a finisher (movement locked). */
+    private static final EntityDataAccessor<Integer> FINISH = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     private int clinchCooldown, lastPunchArm;
     private boolean lastGuardInput;
     private long counterGrabAt = Long.MIN_VALUE;
@@ -187,6 +189,11 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public boolean isCustom() { return MechParts.CUSTOM_ID.equals(spec.id()); }
     public int getBuild() { return entityData.get(PARTS); }
     public int getExtra() { return entityData.get(EXTRA); }
+    /** Any custom paint layer (any mech can be repainted from the cockpit). */
+    public boolean isPainted() {
+        for (int ch = 0; ch < 3; ch++) if (MechParts.paint(getExtra(), ch) < MechParts.PAINT_RGB.length) return true;
+        return false;
+    }
     /** Repaint (server): keeps the back module. */
     public void setPaintScheme(int extraWithPaint) {
         entityData.set(EXTRA, (getExtra() & 255) | (extraWithPaint & ~255));
@@ -318,6 +325,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(LOST, 0);
         entityData.define(CLINCH_HITS, 0);
         entityData.define(SEIZED, 0);
+        entityData.define(FINISH, 0);
         entityData.define(NPC, false);
     }
 
@@ -505,6 +513,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (npcGuardTicks > 0) return;
         boolean inStrike = Math.abs(dist - strike) <= 11 && off < 22;
         if (inStrike) {
+            if (finisherCandidate() != null && !isBusy()) { serverGrab(); return; }
             if (target.isStaggered() && grabCooldown <= 0 && random.nextInt(4) == 0) { serverGrab(); return; }
             if (--npcMeleeDelay <= 0) { npcMeleeDelay = 5 + random.nextInt(5); serverMelee(); }
         }
@@ -540,7 +549,15 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public int getMashProgress() { return entityData.get(MASH); }
     public int getCounter() { return entityData.get(COUNTER); }
     public int getStrain() { return entityData.get(STRAIN); }
-    public boolean isBusy() { return comboStep > 0 || grabTick >= 0 || holdAction > 0 || getSeized() > 0; }
+    public boolean isBusy() { return comboStep > 0 || grabTick >= 0 || holdAction > 0 || getSeized() > 0 || isFinishing(); }
+
+    /** Voltspine's discharge: weapons knocked offline for a while. */
+    public void overload(int ticks) {
+        for (int i = 0; i < SLOTS; i++) setCooldown(i, Math.max(getCooldown(i), ticks));
+        if (getActiveSlot() >= 0) { entityData.set(ACTIVE, -1); entityData.set(BLADE_OUT, false); }
+        playAt(ModSounds.EMP_BLAST.get(), 50, 6f, 1.4f);
+        fx(FightPacket.OVERLOAD, ticks, 0, 0);
+    }
 
     /** Hull damage stage: 0 intact, 1 dented (some plates gone), 2 battered, 3 critical. */
     public int damageStage() {
@@ -828,6 +845,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             return;
         }
         if (grabTick >= 0 || grabCooldown > 0 || getActiveSlot() >= 0 || comboStep > 0) return;
+        KaijuEntity fin = finisherCandidate();
+        if (fin != null) { startFinisher(fin); return; }
         KaijuEntity k = grabCandidate();
         if (k == null) { fx(FightPacket.GRAB_MISS, 0, 0, 0); return; }
         entityData.set(BLOCKING, false);
@@ -835,6 +854,54 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         grabTarget = k.getId();
         triggerAnim("attack", "grab");
         playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 4f, 0.75f);
+    }
+
+    // ------------------------------------------------------------------ v0.13 finishers
+    private int finishTarget = -1, finishTick;
+
+    /** A low, reeling kaiju in reach in front: the "MMB FINISH" prompt. */
+    public KaijuEntity finisherCandidate() {
+        if (armsLeft() < 2 || getSeized() > 0) return null;
+        return level().getEntitiesOfClass(KaijuEntity.class, getBoundingBox().inflate(40, 30, 40), KaijuEntity::canBeFinished).stream()
+                .filter(k -> Math.sqrt(k.distanceToSqr(getX(), k.getY(), getZ())) - k.getBbWidth() / 2 - getBbWidth() / 2 < 22)
+                .filter(k -> {
+                    Vec3 to = new Vec3(k.getX() - getX(), 0, k.getZ() - getZ()).normalize();
+                    return to.dot(Vec3.directionFromRotation(0, getYRot())) > 0.5;
+                })
+                .findFirst().orElse(null);
+    }
+
+    public boolean isFinishing() { return finishTarget >= 0 || entityData.get(FINISH) > 0; }
+
+    private void startFinisher(KaijuEntity k) {
+        if (getHeldId() >= 0) {                                   // let go of the hold first: the finisher takes over
+            KaijuEntity held = level().getEntity(getHeldId()) instanceof KaijuEntity kk ? kk : null;
+            entityData.set(HELD, -1);
+            if (held != null) held.setHeldBy(null);
+        }
+        entityData.set(BLOCKING, false);
+        finishTarget = k.getId();
+        finishTick = 0;
+        entityData.set(FINISH, KaijuEntity.FINISH_KILL + 8);
+        k.beginFinished(this);
+        triggerAnim("attack", "finisher");
+        playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 6f, 0.7f);
+        fx(FightPacket.FINISHER, k.getId(), 0, 0);
+    }
+
+    private void tickFinisher(ServerLevel sl) {
+        if (finishTarget < 0) return;
+        int t = ++finishTick;
+        KaijuEntity k = sl.getEntity(finishTarget) instanceof KaijuEntity kk ? kk : null;
+        if (k != null) {                                         // hold it at arm's length, facing it
+            float want = (float) (Mth.atan2(k.getZ() - getZ(), k.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
+            setYRot(Mth.approachDegrees(getYRot(), want, 8f));
+            yBodyRot = getYRot();
+            setDeltaMovement(0, getDeltaMovement().y, 0);
+        }
+        if (t == 6) playAt(ModSounds.MECH_GRAB.get(), spec.shoulderY(), 8f, 0.8f);
+        if (t == KaijuEntity.FINISH_HIT) playAt(ModSounds.PILE_DRIVER.get(), spec.shoulderY(), 9f, 0.8f);
+        if (t >= KaijuEntity.FINISH_KILL + 8 || k == null && t > 4) finishTarget = -1;
     }
 
     private void tickGrab(ServerLevel sl) {
@@ -1067,6 +1134,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         if (isControlledByLocalInstance()) {
             float want = player.getYRot();
             LivingEntity lock = getLockTarget();
+            if (entityData.get(FINISH) > 0 || getSeized() > 0) { want = getYRot(); lock = null; }
             if (lock != null) want = (float) (Mth.atan2(lock.getZ() - getZ(), lock.getX() - getX()) * Mth.RAD_TO_DEG) - 90f;
             // turning has momentum: the hull eases into a turn and settles out of it instead of snapping at a fixed rate
             // (and yRotO is left alone, so the turn is interpolated smoothly between ticks)
@@ -1095,7 +1163,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     protected Vec3 getRiddenInput(Player player, Vec3 input) {
         WeaponType w = getActiveWeapon();
         Vec3 raw = Vec3.ZERO;
-        if (!isDeadOrDying() && getPinned() <= 0 && getSeized() <= 0 && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
+        if (!isDeadOrDying() && getPinned() <= 0 && getSeized() <= 0 && entityData.get(FINISH) <= 0 && w != WeaponType.QUAKE_STOMP && w != WeaponType.FORTIFY && w != WeaponType.SEISMIC_SLAM) {
             float forward = player.zza;
             if (forward < 0) forward *= 0.55f;
             raw = new Vec3(player.xxa * 0.7f, 0, forward);
@@ -1549,6 +1617,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (isAlive()) {
                 tickCombo(slv);
                 tickGrab(slv);
+                tickFinisher(slv);
                 tickHold(slv);
                 tickPinned(slv);
                 tickDamageStage(slv);
@@ -1556,6 +1625,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (getCounter() > 0) entityData.set(COUNTER, getCounter() - 1);
             if (clinchCooldown > 0) clinchCooldown--;
             if (getSeized() > 0) entityData.set(SEIZED, getSeized() - 1);
+            if (entityData.get(FINISH) > 0) entityData.set(FINISH, entityData.get(FINISH) - 1);
             if (isAlive()) tickNpc(slv);
             if (incomingKaiju >= 0 && level().getGameTime() > incomingImpact + 4) { incomingKaiju = -1; incomingSeize = false; }
             if (isBlocking() && getControllingPassenger() == null) entityData.set(BLOCKING, false);
@@ -1783,7 +1853,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             attack.triggerableAnim(w.anim, RawAnimation.begin().thenPlay(anim(w.anim)));
         attack.triggerableAnim("jump", RawAnimation.begin().thenPlay(anim("jump")));
         for (String d : new String[]{"dodge_left", "dodge_right", "dodge_back", "combo1", "combo2", "combo3", "grab", "throw", "slam_held", "hit_react",
-                "clinch_punch_l", "clinch_punch_r", "counter_grab", "arm_torn_l", "arm_torn_r"})
+                "clinch_punch_l", "clinch_punch_r", "counter_grab", "arm_torn_l", "arm_torn_r", "finisher"})
             attack.triggerableAnim(d, RawAnimation.begin().thenPlay(anim(d)));
         controllers.add(attack);
     }

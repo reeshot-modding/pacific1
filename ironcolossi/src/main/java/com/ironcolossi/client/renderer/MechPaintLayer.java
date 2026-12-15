@@ -19,18 +19,22 @@ import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
  * that layer while keeping all its detail. "Factory" leaves a layer as built.
  */
 public class MechPaintLayer extends GeoRenderLayer<MechEntity> {
-    private static final ResourceLocation[] MASKS = {
-            new ResourceLocation(IronColossi.MODID, "textures/entity/custom_mech_paint1.png"),
-            new ResourceLocation(IronColossi.MODID, "textures/entity/custom_mech_paint2.png"),
-            new ResourceLocation(IronColossi.MODID, "textures/entity/custom_mech_paint3.png")};
+    private static final java.util.Map<String, ResourceLocation[]> MASKS = new java.util.HashMap<>();
+
+    private static ResourceLocation[] masks(String id) {
+        return MASKS.computeIfAbsent(id, k -> new ResourceLocation[]{
+                new ResourceLocation(IronColossi.MODID, "textures/entity/" + k + "_paint1.png"),
+                new ResourceLocation(IronColossi.MODID, "textures/entity/" + k + "_paint2.png"),
+                new ResourceLocation(IronColossi.MODID, "textures/entity/" + k + "_paint3.png")});
+    }
 
     public MechPaintLayer(GeoRenderer<MechEntity> renderer) { super(renderer); }
 
     @Override
     public void render(PoseStack poseStack, MechEntity mech, BakedGeoModel bakedModel, RenderType renderType, MultiBufferSource bufferSource,
                        VertexConsumer buffer, float partialTick, int packedLight, int packedOverlay) {
-        if (!mech.isCustom()) return;
         int extra = mech.getExtra();
+        ResourceLocation[] masks = masks(mech.getSpec().id());
         for (int ch = 0; ch < 3; ch++) {
             int c = MechParts.paint(extra, ch);
             if (c >= MechParts.PAINT_RGB.length) continue;                  // factory finish
@@ -38,7 +42,7 @@ public class MechPaintLayer extends GeoRenderLayer<MechEntity> {
             // the masks store shading / 1.25, so the colour is brightened to match
             float r = Math.min(1f, ((rgb >> 16) & 255) / 255f * 1.25f), g = Math.min(1f, ((rgb >> 8) & 255) / 255f * 1.25f),
                     b = Math.min(1f, (rgb & 255) / 255f * 1.25f);
-            RenderType rt = RenderType.entityCutoutNoCull(MASKS[ch]);
+            RenderType rt = RenderType.entityCutoutNoCull(masks[ch]);
             getRenderer().reRender(bakedModel, poseStack, bufferSource, mech, rt, bufferSource.getBuffer(rt), partialTick,
                     packedLight, packedOverlay, r, g, b, 1f);
         }

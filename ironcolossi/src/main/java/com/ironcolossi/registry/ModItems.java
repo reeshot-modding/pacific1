@@ -37,6 +37,8 @@ public class ModItems {
             () -> new AbyssalLureItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
     public static final RegistryObject<Item> GRAVEMAW_SPAWN_EGG = ITEMS.register("gravemaw_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.GRAVEMAW, 0x26302f, 0xc8ff3a, new Item.Properties()));
+    public static final RegistryObject<Item> VOLTSPINE_SPAWN_EGG = ITEMS.register("voltspine_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.VOLTSPINE, 0x26313f, 0x5fd0ff, new Item.Properties()));
     public static final RegistryObject<Item> CRAGBACK_SPAWN_EGG = ITEMS.register("cragback_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.CRAGBACK, 0x5a5046, 0x3dffe0, new Item.Properties()));
     public static final RegistryObject<Item> SKYREAVER_SPAWN_EGG = ITEMS.register("skyreaver_spawn_egg",

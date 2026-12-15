@@ -188,6 +188,19 @@ Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on sc
 - Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
 - **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
 
+### Voltspine, the seventh kaiju (v0.13)
+A fast storm lizard: long, low and sprawling, with a hammer-crested head, a double row of conductor spines that crackle with stored lightning and a whip tail ending in a forked prong. Attacks:
+- **Bite** and a **tail whip** that sparks.
+- **Arc:** it rears its head and pours a beam of lightning along a line for a second, with a bolt striking where it ends. Get out of the line.
+- **Discharge:** it hunkers down and releases everything: lightning strikes all around and every mech caught in the blast has its **weapons knocked offline** for a few seconds ("SYSTEMS OVERLOADED"). Dodge back out of it.
+It also has the charge, quake, frenzy and seize every kaiju has, its own electric voice, a carcass to harvest and a spawn egg, and it turns up in breaches, events and city attacks.
+### Finishers (v0.13)
+When a kaiju is below 15% health and reeling (or held), "MMB FINISH IT" appears. Press middle click and the mech seizes its head, wrenches it back and drives a fist through its chest. Both are locked in the animation until the kaiju falls. NPC pilots use finishers too.
+### Paint for every mech (v0.13)
+The four original mechs now have paint masks too, so any mech can be repainted from the cockpit menu with the paint schemes (the old flat tints remain as the "Factory" look).
+### Living glow (v0.13)
+Kaiju crystals, veins and eyes now breathe: a slow pulse, faster and hotter when the kaiju is enraged, fading as it dies.
+
 ### Parts, back modules and paint (v0.12)
 - **Eight new parts:** **Oracle** head (three-lens sensor dome, +60% lock-on range), **Warlord** head (horned command helm, armoured), **Citadel** torso (fortress chest with searchlights, the most hull), **Vector** torso (light interceptor frame), **Lancer** arms (forearm pile drivers, +40% melee), **Gunner** arms (six-barrel rotary cannons with ammo drums), **Sabre** legs (fast, with knee blades and ankle thrusters) and **Colossus** legs (massive pillars with shock dampers).
 - **Back modules**, a fifth slot: **Thruster Pack** (+10% speed, dodges recharge faster), **Missile Rack** (+25% ranged damage), **Radar Mast** (spinning dish, +40% lock-on range), **Aegis Plate** (a tower shield on the back, +150 hull) and **Overcharge Reactor** (weapons cool down 20% faster).

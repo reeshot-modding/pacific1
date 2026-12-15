@@ -527,5 +527,89 @@ def parasite():
     return s, pal
 
 
-ALL = {"gravemaw": gravemaw, "cragback": cragback, "skyreaver": skyreaver, "tidewrath": tidewrath,
+def voltspine():
+    """Storm runner: a long, low, sprawling reptile with a hammer-crested head, a double row of tall conductor
+    spines down its back that crackle with stored lightning, armoured flank plates and a whip tail ending in a
+    forked prong."""
+    s = Sculpt()
+    s.bone("root", None, [0, 0, 0])
+    s.bone("body", "root", [0, 26, 0])
+    s.blob("body", [0, 26, 2], [13, 8.5, 24], "hide", n=8)
+    s.blob("body", [0, 31, 0], [11, 5, 21], "scale", n=6)
+    s.blob("body", [0, 21, 2], [10, 4, 20], "hide", n=5)                     # belly
+    for x in (-1, 1):                                                       # flank armour plates
+        for z in (-14, -5, 4, 13):
+            s.box("body", [x * 12.5, 27, z], [2.2, 7, 8.5], "scale", rot=[0, 0, x * 18])
+            s.box("body", [x * 13.6, 24.5, z + 1], [1.2, 1.2, 6.5], "bone", rot=[0, 0, x * 18])
+    s.bone("spines", "body", [0, 34, 0])
+    for i, z in enumerate(np.linspace(-20, 20, 7)):                          # conductor spines, tallest mid-back
+        L = 14 + 9 * math.sin((i + 0.5) / 7 * math.pi)
+        for x in (-1, 1):
+            s.spike("spines", [x * 3.4, 33, z], [x * 0.22, 1, 0.12], L, 1.5, "crystal", bend=(x * 0.6, 0, 1.5), segs=3, tip=0.12)
+            s.spike("spines", [x * 3.4, 32.5, z], [x * 0.2, 1, 0.1], L * 0.35, 2.1, "horn", segs=1)
+        s.seg("spines", [-3.4, 33, z], [3.4, 33, z], 0.9, "bone")
+    s.bone("chest", "body", [0, 27, -20])
+    s.blob("chest", [0, 28, -26], [11, 8, 9], "hide", n=6)
+    s.blob("chest", [0, 33, -25], [8, 3.5, 8], "scale", n=4)
+    for x in (-1, 1):
+        s.spike("chest", [x * 3.4, 33, -28], [x * 0.2, 1, 0.2], 9, 1.2, "crystal", segs=2)
+    s.bone("neck", "chest", [0, 29, -33])
+    s.tube("neck", [[0, 29, -32], [0, 30, -38], [0, 31, -44]], [6.5, 5.8, 5.2], "scale")
+    s.blob("neck", [0, 25.5, -38], [4, 2.5, 5], "hide", n=3)
+    s.bone("head", "neck", [0, 31, -44])
+    s.blob("head", [0, 32, -50], [7, 4.5, 7], "hide", n=5)
+    s.tube("head", [[0, 32, -54], [0, 31, -61], [0, 30, -67]], [5.2, 4.4, 3.2], "scale")
+    for x in (-1, 1):                                                       # hammer crest with the eyes at its ends
+        s.tube("head", [[x * 3, 35, -50], [x * 9, 36, -51], [x * 13, 35.5, -52]], [2.6, 2.2, 2.0], "bone", octa=True)
+        s.blob("head", [x * 13.5, 35.5, -52], [2.6, 2.4, 2.6], "horn", n=3)
+        s.box("head", [x * 14.2, 35.6, -54.1], [1.6, 1.5, 1.0], "eye")
+        s.spike("head", [x * 12, 37, -50], [x * 0.3, 0.6, 0.75], 7, 0.9, "crystal", bend=(0, 1, 1), segs=2)
+        for z in np.arange(-66, -54, 2.2):
+            s.spike("head", [x * (2.2 + (z + 66) * 0.1), 28.3, z], [0, -1, -0.1], 2.4, 0.45, "teeth")
+    s.spike("head", [0, 35.5, -56], [0, 0.4, -1], 8, 1.3, "horn", bend=(0, 1.5, 0), segs=3)
+    s.bone("jaw", "head", [0, 28, -48])
+    s.tube("jaw", [[0, 27.5, -49], [0, 26.5, -58], [0, 26, -66]], [4.4, 3.6, 2.6], "hide")
+    s.box("jaw", [0, 28.6, -58], [4.4, 0.7, 15], "mouth")
+    for x in (-1, 1):
+        for z in np.arange(-65, -53, 2.4):
+            s.spike("jaw", [x * (1.9 + (z + 66) * 0.08), 28.8, z], [0, 1, -0.05], 2.0, 0.4, "teeth")
+    names = []
+    for side, z, bone_parent in (("front", -24, "chest"), ("back", 16, "body")):
+        leg, shin, foot = f"left_{side}_leg", f"left_{side}_shin", f"left_{side}_foot"
+        s.bone(leg, bone_parent, [11, 25, z])
+        s.tube(leg, [[10, 25, z], [17, 24, z], [23, 21, z]], [5.2, 4.6, 4.2], "hide")
+        s.blob(leg, [17, 26.5, z], [4, 2.6, 4], "scale", n=3)
+        s.bone(shin, leg, [23, 21, z])
+        s.blob(shin, [23, 21, z], [3.6, 3.6, 3.6], "hide", n=3)
+        s.tube(shin, [[23, 21, z], [25, 12, z - 1], [25, 4, z - 2]], [4, 3.4, 2.8], "scale")
+        s.spike(shin, [25.5, 20, z], [1, 0.6, 0.2], 6, 1.1, "crystal", segs=2)
+        s.bone(foot, shin, [25, 4, z - 2])
+        s.blob(foot, [25, 2.2, z - 4], [4.2, 2, 5], "hide", n=3)
+        for dx in (-3, 0, 3):
+            s.spike(foot, [25 + dx, 1.6, z - 8.5], [dx * 0.06, -0.25, -1], 4.5, 0.9, "claw", bend=(0, -1, 0), segs=2)
+        s.spike(foot, [22, 1.8, z - 2], [-1, -0.2, -0.3], 3.5, 0.8, "claw", segs=2)
+        names += [leg, shin, foot]
+    s.mirror(names)
+    s.bone("tail", "body", [0, 25, 22])
+    s.tube("tail", [[0, 25, 21], [0, 24.5, 32], [0, 24, 42]], [8, 6.8, 5.8], "scale")
+    s.bone("tail2", "tail", [0, 24, 42])
+    s.tube("tail2", [[0, 24, 42], [0, 23.5, 54], [0, 23, 66]], [5.8, 4.6, 3.6], "hide")
+    s.bone("tail3", "tail2", [0, 23, 66])
+    s.tube("tail3", [[0, 23, 66], [0, 22.8, 78], [0, 22.6, 89]], [3.6, 2.7, 2.0], "scale")
+    for bn, z0, z1, L in (("tail", 26, 40, 10), ("tail2", 46, 62, 7), ("tail3", 70, 84, 4.5)):
+        for z in np.linspace(z0, z1, 3):
+            for x in (-1, 1):
+                s.spike(bn, [x * 2.2, 25 + (90 - z) * 0.07, z], [x * 0.2, 1, 0.4], L * (1 - (z - z0) / 50), 1.0, "crystal", segs=2)
+    s.bone("tail_fork", "tail3", [0, 22.6, 89])
+    s.blob("tail_fork", [0, 22.6, 91], [2.4, 2, 3], "horn", n=3)
+    for x in (-1, 1):
+        s.spike("tail_fork", [x * 1.4, 22.6, 92], [x * 0.55, 0.05, 1], 11, 1.3, "bone", bend=(-x * 1.5, 0, 0), segs=3)
+        s.spike("tail_fork", [x * 4.2, 22.8, 100.5], [x * 0.1, 0, 1], 4, 0.8, "crystal", segs=2)
+    pal = {"hide": "#26313f", "belly": "#7d8796", "scale": "#304a66", "bone": "#c9cbd3", "glow": "#5fd0ff",
+           "flesh": "#5a2433", "teeth": "#edeef2", "eye": "#c8f4ff", "dark": "#0a0d12", "membrane": "#2a3550",
+           "rock": "#3d4652", "shell": "#2e3a48", "veins": True}
+    return s, pal
+
+
+ALL = {"voltspine": voltspine, "gravemaw": gravemaw, "cragback": cragback, "skyreaver": skyreaver, "tidewrath": tidewrath,
        "magmaroth": magmaroth, "broodmother": broodmother, "parasite": parasite}

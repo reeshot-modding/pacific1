@@ -72,9 +72,11 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> BUILDING_COLLAPSE = reg("building_collapse");
     public static final RegistryObject<SoundEvent> KAIJU_CHARGE = reg("kaiju_charge");
     public static final RegistryObject<SoundEvent> KAIJU_QUAKE = reg("kaiju_quake");
+    public static final RegistryObject<SoundEvent> ARC_CRACKLE = reg("arc_crackle");
+    public static final RegistryObject<SoundEvent> FINISHER_CRUNCH = reg("finisher_crunch");
 
     /** v0.12: each kaiju has its own voice: "<kaiju>_roar", "<kaiju>_snarl" and "<kaiju>_pain". */
-    public static final String[] KAIJU_VOICES = {"gravemaw", "cragback", "skyreaver", "tidewrath", "magmaroth", "broodmother"};
+    public static final String[] KAIJU_VOICES = {"voltspine", "gravemaw", "cragback", "skyreaver", "tidewrath", "magmaroth", "broodmother"};
     private static final java.util.Map<String, RegistryObject<SoundEvent>> VOICES = new java.util.HashMap<>();
     static {
         for (String k : KAIJU_VOICES)

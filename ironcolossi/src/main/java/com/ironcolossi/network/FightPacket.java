@@ -39,6 +39,10 @@ public class FightPacket {
     public static final int CLINCH = 13;
     /** a = side, b = ticks: caught in a kaiju's grip, the arm is being wrenched. */
     public static final int SEIZED = 14;
+    /** a = kaiju id: a finisher has started. */
+    public static final int FINISHER = 15;
+    /** a = ticks: weapons knocked offline by an electrical discharge. */
+    public static final int OVERLOAD = 16;
 
     public final int kind, a, b, c;
     public final float x, y, z;

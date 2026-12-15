@@ -4,6 +4,7 @@ import com.ironcolossi.entity.KaijuCarcassEntity;
 
 import com.ironcolossi.IronColossi;
 import com.ironcolossi.entity.CragbackEntity;
+import com.ironcolossi.entity.VoltspineEntity;
 import com.ironcolossi.entity.GravemawEntity;
 import com.ironcolossi.entity.SkyreaverEntity;
 import com.ironcolossi.entity.TidewrathEntity;
@@ -52,6 +53,11 @@ public class ModEntities {
                     .sized(20f, 80f).clientTrackingRange(20).updateInterval(1).fireImmune()
                     .build("gravemaw"));
 
+    public static final RegistryObject<EntityType<VoltspineEntity>> VOLTSPINE = ENTITIES.register("voltspine",
+            () -> EntityType.Builder.of(VoltspineEntity::new, MobCategory.MONSTER)
+                    .sized(24f, 56f).clientTrackingRange(20).updateInterval(1).fireImmune()
+                    .build("voltspine"));
+
     public static final RegistryObject<EntityType<CragbackEntity>> CRAGBACK = ENTITIES.register("cragback",
             () -> EntityType.Builder.of(CragbackEntity::new, MobCategory.MONSTER)
                     .sized(26f, 72f).clientTrackingRange(20).updateInterval(1).fireImmune()
@@ -95,6 +101,7 @@ public class ModEntities {
         event.put(CUSTOM_MECH.get(), MechEntity.createAttributes(com.ironcolossi.entity.MechParts.spec(0, null)).build());
         event.put(GRAVEMAW.get(), GravemawEntity.createAttributes().build());
         event.put(CRAGBACK.get(), CragbackEntity.createAttributes().build());
+        event.put(VOLTSPINE.get(), VoltspineEntity.createAttributes().build());
         event.put(SKYREAVER.get(), SkyreaverEntity.createAttributes().build());
         event.put(TIDEWRATH.get(), TidewrathEntity.createAttributes().build());
         event.put(MAGMAROTH.get(), MagmarothEntity.createAttributes().build());

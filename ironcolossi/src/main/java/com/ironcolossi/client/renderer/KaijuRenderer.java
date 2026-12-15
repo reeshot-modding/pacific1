@@ -12,7 +12,7 @@ public class KaijuRenderer<T extends KaijuEntity> extends GeoEntityRenderer<T> {
         super(ctx, new KaijuModel<>());
         withScale(TitanUtil.SCALE);
         this.shadowRadius = 12f;
-        addRenderLayer(new AutoGlowingGeoLayer<>(this));   // eyes, crystals, veins glow
+        addRenderLayer(new KaijuGlowLayer<>(this));        // eyes, crystals, veins glow (and breathe)
     }
 
     @Override

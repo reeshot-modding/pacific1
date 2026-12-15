@@ -45,7 +45,7 @@ public class LoadoutPacket {
         for (int i = 0; i < slots.length; i++) {
             if (slots[i] >= 0 && slots[i] < all.length && mech.getWeapon(i).ordinal() != slots[i]) mech.setWeapon(i, all[slots[i]]);
         }
-        if (livery >= 1000 && mech.isCustom()) {
+        if (livery >= 1000) {
             if (livery > 1000) mech.setPaintScheme(com.ironcolossi.entity.MechParts.scheme(mech.getExtra(), livery - 1001));
         } else if (livery >= 0) mech.setLivery(livery);
         player.displayClientMessage(Component.translatable("message.ironcolossi.loadout_saved").withStyle(ChatFormatting.AQUA), true);

@@ -12,6 +12,7 @@ import math
 import numpy as np
 
 from gen_real import Sculpt, build_real, fbm, value_noise, voronoi, smooth, lerp, _hash
+from gen_core import ASSETS
 
 # ============================================================================== hard-surface helpers
 def bevel(s, bone, c, size, mat, b=None, rot=None, pivot=None):
@@ -768,5 +769,31 @@ def build_mech(name):
     s, pal = ALL[name]()
     if name == "emberclad":
         pal["vent_glow"] = True
-    bones = build_real(name, s, pal, shader=shade_mech, max_texels=3_400_000, min_density=4.5, overlays=damage_overlays)
+    bones = build_real(name, s, pal, shader=shade_mech, max_texels=3_400_000, min_density=4.5, overlays=paint_and_damage)
+    import os
+    from PIL import Image
+    for i in (1, 2, 3):                            # v0.13: paint masks for the presets too (half size: UVs are normalised)
+        src = f"{ASSETS}/textures/entity/{name}_damage{i + 3}.png"
+        im = Image.open(src)
+        im.resize((im.width // 2, im.height // 2), Image.NEAREST).save(f"{ASSETS}/textures/entity/{name}_paint{i}.png", compress_level=9)
+        os.remove(src)
     return bones, pal
+
+
+def paint_masks(mat, col, pal, n):
+    """Grey shading of each painted texel relative to its paint colour (stored / 1.25), one mask per paint layer."""
+    out = []
+    for key in ("paint", "paint2", "accent"):
+        m = np.zeros((n, 4), np.float32)
+        if mat == key:
+            base = _hex(pal.get(key, "#808080"))
+            lum = lambda c: c[..., 0] * 0.3 + c[..., 1] * 0.59 + c[..., 2] * 0.11
+            g = np.clip(lum(np.asarray(col, np.float32)) / max(lum(np.asarray(base, np.float32)), 1) / 1.25, 0, 1) * 255
+            m[:, 0] = m[:, 1] = m[:, 2] = g
+            m[:, 3] = 255
+        out.append(m)
+    return out
+
+
+def paint_and_damage(mat, P, N, ao, col, glow, pal):
+    return damage_overlays(mat, P, N, ao, col, glow, pal) + paint_masks(mat, col, pal, len(P))

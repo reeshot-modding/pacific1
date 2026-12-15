@@ -20,6 +20,7 @@ public class ModTabs {
                 out.accept(ModItems.ABYSSAL_LURE.get());
                 out.accept(ModItems.GRAVEMAW_SPAWN_EGG.get());
                 out.accept(ModItems.CRAGBACK_SPAWN_EGG.get());
+                out.accept(ModItems.VOLTSPINE_SPAWN_EGG.get());
                 out.accept(ModItems.SKYREAVER_SPAWN_EGG.get());
                 out.accept(ModItems.TIDEWRATH_SPAWN_EGG.get());
                 out.accept(ModItems.MAGMAROTH_SPAWN_EGG.get());

@@ -16,6 +16,7 @@ from PIL import Image
 from gen_core import ASSETS, build, hexc
 from gen_models import bastion_warden, ironroot_goliath, skylance, emberclad
 from gen_anims import mech_anims, gravemaw_anims, cragback_anims, skyreaver_anims
+from gen_anims4 import voltspine_anims
 from gen_anims2 import tidewrath_anims, magmaroth_anims, broodmother_anims, parasite_anims
 from gen_real import build_real
 import gen_kaiju_real as real
@@ -251,10 +252,10 @@ MECHS = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath,
 KAIJU = {"gravemaw": (real.gravemaw, gravemaw_anims), "cragback": (real.cragback, cragback_anims),
          "skyreaver": (real.skyreaver, skyreaver_anims), "tidewrath": (real.tidewrath, tidewrath_anims),
          "magmaroth": (real.magmaroth, magmaroth_anims), "broodmother": (real.broodmother, broodmother_anims),
-         "parasite": (real.parasite, parasite_anims)}
+         "parasite": (real.parasite, parasite_anims), "voltspine": (real.voltspine, voltspine_anims)}
 
 # How much there is to harvest from each corpse (a diamond sword hit takes about 7, a mech punch 40-80).
-CARCASS_MASS = {"gravemaw": 600, "cragback": 800, "skyreaver": 450, "tidewrath": 550, "magmaroth": 700, "broodmother": 500}
+CARCASS_MASS = {"gravemaw": 600, "cragback": 800, "skyreaver": 450, "tidewrath": 550, "magmaroth": 700, "broodmother": 500, "voltspine": 520}
 
 if __name__ == "__main__":
     for name in MECHS:                                  # detailed hard-surface mechs (gen_mech_real.py)

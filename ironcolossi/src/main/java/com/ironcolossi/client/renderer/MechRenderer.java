@@ -31,7 +31,7 @@ public class MechRenderer extends GeoEntityRenderer<MechEntity> {
     /** Paint scheme chosen at the Paint Console. */
     @Override
     public Color getRenderColor(MechEntity mech, float partialTick, int packedLight) {
-        if (mech.isCustom()) return Color.WHITE;                     // built mechs are repainted by MechPaintLayer
+        if (mech.isCustom() || mech.isPainted()) return Color.WHITE;  // repainted by MechPaintLayer
         float[] t = MechEntity.LIVERY_TINT[mech.getLivery()];
         return Color.ofRGBA(t[0], t[1], t[2], 1f);
     }

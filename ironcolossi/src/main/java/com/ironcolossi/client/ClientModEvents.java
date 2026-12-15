@@ -22,6 +22,7 @@ public class ClientModEvents {
         event.registerEntityRenderer(ModEntities.CUSTOM_MECH.get(), MechRenderer::new);
         event.registerEntityRenderer(ModEntities.GRAVEMAW.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.CRAGBACK.get(), KaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.VOLTSPINE.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.SKYREAVER.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.TIDEWRATH.get(), KaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.MAGMAROTH.get(), KaijuRenderer::new);

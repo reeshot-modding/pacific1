@@ -11,6 +11,10 @@ from gen_anims import kf, Z
 from gen_carcass import _bone_matrices, _pose_at, _body_points
 
 ROLES = {
+    "voltspine": dict(core="body", spine=["chest", "neck"], head="head", jaw=["jaw"], arms=[],
+                      legs=[("left_front_leg", "left_front_shin", 1), ("right_front_leg", "right_front_shin", -1),
+                            ("left_back_leg", "left_back_shin", 1), ("right_back_leg", "right_back_shin", -1)],
+                      tail=["tail", "tail2", "tail3", "tail_fork"]),
     "gravemaw": dict(core="hips", spine=["torso", "neck"], head="head", jaw=["jaw"],
                      arms=[("left_arm", "left_forearm", 1), ("right_arm", "right_forearm", -1)],
                      legs=[("left_leg", "left_shin", 1), ("right_leg", "right_shin", -1)],
@@ -345,6 +349,28 @@ def frenzy(name, R):
     return {"animation_length": T, "bones": B}
 
 
+def finished(name, R):
+    """Finished off by a mech: head seized and wrenched back, then a fist through the chest at 1.7 s; it sags."""
+    B, T = {}, 3.0
+    ts = [0, 0.35, 1.2, 1.45, 1.7, 1.9, 2.5, T]
+    def P(*v): return list(zip(ts, [Z, *v]))
+    put(B, R["core"], "rotation", P([8, 0, 0], [-10, 8, 0], [-8, 10, 0], [16, -4, 0], [12, -2, 0], [20, 0, 6], [24, 0, 8]))
+    put(B, R["core"], "position", P([0, 0, -3], [0, 1, -2], [0, 1, -2], [0, -1, 4], [0, -1, 3], [0, -4, 2], [0, -6, 2]))
+    for b in R["spine"]: put(B, b, "rotation", P([6, 0, 0], [-16, 10, 0], [-14, 12, 0], [12, -6, 0], [10, -4, 0], [16, 0, 0], [18, 0, 0]))
+    put(B, R["head"], "rotation", P([10, 0, 0], [-34, 22, 8], [-30, 24, 8], [-10, 0, 0], [-6, 0, 0], [20, 6, 4], [26, 8, 6]))
+    for j in R["jaw"]: put(B, j, "rotation", P([20, 0, 0], [45, 0, 0], [45, 0, 0], [60, 0, 0], [55, 0, 0], [30, 0, 0], [24, 0, 0]))
+    for m in R.get("mandibles", []):
+        s_ = 1 if "left" in m else -1
+        put(B, m, "rotation", P([0, 10 * s_, 0], [0, 30 * s_, 0], [0, 30 * s_, 0], [0, 40 * s_, 0], [0, 35 * s_, 0], [0, 10 * s_, 0], [0, 6 * s_, 0]))
+    for up, lo, sd in R["arms"]:
+        if R.get("wings"):
+            put(B, up, "rotation", P([0, 0, 20 * sd], [0, 0, 50 * sd], [0, 0, 50 * sd], [0, 0, 70 * sd], [0, 0, 60 * sd], [0, 0, 10 * sd], [0, 0, 0]))
+        else:
+            put(B, up, "rotation", P([-50, 0, -20 * sd], [-70, 0, -10 * sd], [-70, 0, -12 * sd], [20, 0, -30 * sd], [15, 0, -26 * sd], [10, 0, -10 * sd], [8, 0, -6 * sd]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", P([0, 4, 0], [0, -12, 0], [0, -14, 0], [10, 18, 0], [8, 14, 0], [0, 4, 0], [0, 2, 0]))
+    return {"animation_length": T, "bones": B}
+
+
 def to_json(a, have):
     out = {"animation_length": a["animation_length"], "bones": {}}
     if a.get("loop"): out["loop"] = True
@@ -385,6 +411,7 @@ def add_reactions(name):
     A[f"animation.{name}.seize"] = to_json(seize(name, R), have)
     A[f"animation.{name}.seize_rip"] = to_json(seize_rip(name, R), have)
     A[f"animation.{name}.charge"] = to_json(charge(name, R), have)
+    A[f"animation.{name}.finished"] = to_json(finished(name, R), have)
     A[f"animation.{name}.quake"] = to_json(quake(name, R), have)
     A[f"animation.{name}.frenzy"] = to_json(frenzy(name, R), have)
     A[f"animation.{name}.caught"] = to_json(caught(name, R), have)

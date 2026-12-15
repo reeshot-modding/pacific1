@@ -385,12 +385,17 @@ public class PilotHud implements IGuiOverlay {
             return;
         }
         if (mech.getPinned() > 0) return;
+        if (time % 4 == 0) finishCached = mech.finisherCandidate() != null;
+        if (finishCached && !mech.isBusy()) {
+            centered(g, font, "MMB  FINISH IT", w / 2f, y, 0.9f, (time / 6) % 2 == 0 ? 0xFFFFB347 : WHITE);
+            return;
+        }
         if (mech.getGrabCooldown() <= 0 && time % 4 == 0) grabCached = mech.grabCandidate() != null;
         if (grabCached && mech.getGrabCooldown() <= 0 && !mech.isBusy())
             centered(g, font, "MMB  GRAB  (it's reeling)", w / 2f, y, 0.75f, (time / 8) % 2 == 0 ? CYAN : WHITE);
     }
 
-    private boolean grabCached;
+    private boolean grabCached, finishCached;
 
     // ------------------------------------------------------------------ quick-time prompt / pinned
     private void prompt(GuiGraphics g, Font font, MechEntity mech, int w, int h, long time, float pt) {

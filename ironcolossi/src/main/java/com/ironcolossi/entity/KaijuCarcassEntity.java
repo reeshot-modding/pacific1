@@ -77,7 +77,8 @@ public class KaijuCarcassEntity extends Entity implements GeoEntity {
     private static final Map<String, Vector3f> ICHOR = Map.of(
             "gravemaw", new Vector3f(0.78f, 1f, 0.23f), "cragback", new Vector3f(0.35f, 0.93f, 1f),
             "skyreaver", new Vector3f(0.44f, 0.91f, 1f), "tidewrath", new Vector3f(0.27f, 1f, 0.85f),
-            "magmaroth", new Vector3f(1f, 0.49f, 0.12f), "broodmother", new Vector3f(0.81f, 0.42f, 1f));
+            "magmaroth", new Vector3f(1f, 0.49f, 0.12f), "broodmother", new Vector3f(0.81f, 0.42f, 1f),
+            "voltspine", new Vector3f(0.4f, 0.85f, 1f));
     private static final Vector3f BLOOD = new Vector3f(0.42f, 0.05f, 0.06f);
 
     private static final EntityDataAccessor<String> KIND = SynchedEntityData.defineId(KaijuCarcassEntity.class, EntityDataSerializers.STRING);
