@@ -188,6 +188,16 @@ Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on sc
 - Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
 - **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
 
+### Cutscenes (v0.14)
+Short cinematic sequences play at big moments: letterbox bars slide in, the HUD hides, the camera cuts between a few eased shots that track the action live, and a title card fades in. Your controls are held while one plays (the game keeps running); press **Jump** to skip. Turn them off with `cutscenes` in the config.
+- **Kaiju arrival:** a low shot in the dust looking up as it emerges, a close-up on its head as it roars, then a crane shot pulling up and away with its name and category ("VOLTSPINE · CATEGORY IV"). The kaiju holds back for a moment afterwards so the scene never costs you a hit.
+- **Finisher:** a low side profile as the mech seizes the kaiju, a tight cut behind the kaiju's shoulder for the hit (with a lens punch), then a wide, high shot as it falls.
+- **Kaiju down:** a slow orbit around the kaiju as it collapses.
+- **Mech drop:** when you call in your mech, a ground-level shot of the airlift lowering it in, then a low hero angle at its feet with its name.
+- **City alert:** an aerial flyover of the city while the sirens wail, with the city's name.
+### Cinematic camera (v0.14)
+Press **H** to cycle a free cinematic camera around you or your mech while you play: slow orbit, low tracking shot, high flyby, off. The HUD hides and letterbox bars come on, for screenshots and videos.
+
 ### Voltspine, the seventh kaiju (v0.13)
 A fast storm lizard: long, low and sprawling, with a hammer-crested head, a double row of conductor spines that crackle with stored lightning and a whip tail ending in a forked prong. Attacks:
 - **Bite** and a **tail whip** that sparks.
