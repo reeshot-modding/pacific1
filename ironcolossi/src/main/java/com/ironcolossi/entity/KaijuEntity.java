@@ -219,6 +219,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         }
         if (t == FINISH_KILL) {
             finisher = -1;
+            finishedOff = true;
             roarSound();
             hurt(damageSources().mobAttack(m), 1.0e7f);
             if (isAlive()) setHealth(0f);
@@ -367,6 +368,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (!isEnraged() && getHealth() < getMaxHealth() * 0.4f && isAlive()) enrage();
         if (getEmerging() > 0) { tickEmerge(); return; }
         if (finisher >= 0) { tickFinished(); return; }
+        if (calm > 0) { calm--; if (getTarget() != null) turnToward(getTarget().getX(), getTarget().getZ(), 3f); return; }
         if (isHeld() || thrownBy >= 0) return;               // dangling from a mech's hands or flying through the air
         if (staggerTicks > 0) {
             if (--staggerTicks == 0) {
@@ -643,9 +645,19 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         }
     }
 
+    private int calm;
+    private boolean finishedOff;
+
     protected void tickEmerge() {
         int t = getEmerging() - 1;
         setEmerging(t);
+        if (t == 78 && level() instanceof ServerLevel s0) {                       // arrival cutscene for everyone close by
+            float hp = getMaxHealth();
+            String cat = hp >= 1100 ? "Category V" : hp >= 900 ? "Category IV" : hp >= 700 ? "Category III" : "Category II";
+            com.ironcolossi.network.CinematicPacket.near(s0, position(), 260, new com.ironcolossi.network.CinematicPacket(
+                    com.ironcolossi.network.CinematicPacket.KAIJU_ARRIVAL, getId(), -1, position(), getDisplayName().getString(), cat + "  -  kaiju sighted"));
+        }
+        if (t == 0) calm = 40;                                                    // let the cutscene finish before it strikes
         setDeltaMovement(0, getDeltaMovement().y, 0);
         ServerLevel sl = (ServerLevel) level();
         if (t % 4 == 0 && t > 20) {
@@ -779,6 +791,9 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         ++deathTime;
         if (deathTime == 1) {
             if (isHeld()) setHeldBy(null);
+            if (!finishedOff && level() instanceof ServerLevel s0)
+                com.ironcolossi.network.CinematicPacket.near(s0, position(), 200, new com.ironcolossi.network.CinematicPacket(
+                        com.ironcolossi.network.CinematicPacket.KAIJU_DOWN, getId(), -1, position(), getDisplayName().getString() + " down", "Threat neutralised"));
             deathYawFrom = getYRot();
             deathYawTo = KaijuCarcassEntity.snap(getYRot());
         }

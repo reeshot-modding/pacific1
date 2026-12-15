@@ -43,6 +43,7 @@ public class ClientModEvents {
         event.register(ModKeys.CAMERA);
         event.register(ModKeys.LOCK);
         event.register(ModKeys.FREE_LOOK);
+        event.register(ModKeys.CINEMA);
     }
 
     @SubscribeEvent

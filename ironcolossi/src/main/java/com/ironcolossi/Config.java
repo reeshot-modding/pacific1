@@ -26,6 +26,7 @@ public class Config {
     public static final ForgeConfigSpec.IntValue NPC_SKILL;
     public static final ForgeConfigSpec.BooleanValue HANGAR_NPC_PILOTS;
     public static final ForgeConfigSpec.BooleanValue CITY_ATTACKS;
+    public static final ForgeConfigSpec.BooleanValue CUTSCENES;
     public static final ForgeConfigSpec.DoubleValue CITY_ATTACK_CHANCE;
     public static final ForgeConfigSpec.IntValue CITY_ATTACK_COOLDOWN;
     public static final ForgeConfigSpec.IntValue CITY_DEFENDERS;
@@ -74,6 +75,10 @@ public class Config {
         CITY_ATTACK_CHANCE = b.comment("Chance per 10-second check (while a player is in a city that is off cooldown).").defineInRange("cityAttackChance", 0.03, 0.0, 1.0);
         CITY_ATTACK_COOLDOWN = b.comment("Minimum minutes between attacks on the same city.").defineInRange("cityAttackCooldownMinutes", 30, 1, 100000);
         CITY_DEFENDERS = b.comment("NPC mechs (random part builds) sent to defend a city under attack.").defineInRange("cityDefenders", 2, 0, 6);
+        b.pop();
+        b.push("cinematics");
+        CUTSCENES = b.comment("Play short cutscenes at big moments (kaiju arrivals, finishers, kaiju going down, mech drops, city alerts). Jump skips one.")
+                .define("cutscenes", true);
         b.pop();
         b.push("destruction");
         DEBRIS = b.comment("Destroyed blocks fly off as tumbling debris (some settle as rubble).").define("debris", true);

@@ -90,6 +90,8 @@ public final class CityAttacks {
         PENDING.add(p);
         Component title = Component.literal("KAIJU ALERT").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component sub = Component.literal(type.getDescription().getString() + " approaching " + city.name() + " - take cover").withStyle(ChatFormatting.GOLD);
+        com.ironcolossi.network.CinematicPacket.near(level, Vec3.atCenterOf(city.centre()), 400, new com.ironcolossi.network.CinematicPacket(
+                com.ironcolossi.network.CinematicPacket.CITY_ALERT, -1, -1, Vec3.atCenterOf(city.centre()), city.name(), "Kaiju alert  -  take cover"));
         for (ServerPlayer pl : near(p, 600)) {
             pl.connection.send(new ClientboundSetTitlesAnimationPacket(10, 90, 30));
             pl.connection.send(new ClientboundSetTitleTextPacket(title));

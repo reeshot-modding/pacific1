@@ -23,6 +23,8 @@ public final class ModKeys {
     public static final KeyMapping CAMERA = key("camera", GLFW.GLFW_KEY_G);
     public static final KeyMapping LOCK = key("lock", GLFW.GLFW_KEY_Y);
     public static final KeyMapping FREE_LOOK = key("free_look", GLFW.GLFW_KEY_LEFT_ALT);
+    /** Cinematic camera: orbit / low tracking / flyby / off. */
+    public static final KeyMapping CINEMA = key("cinema", GLFW.GLFW_KEY_H);
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.ironcolossi." + name, KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, code, CATEGORY);

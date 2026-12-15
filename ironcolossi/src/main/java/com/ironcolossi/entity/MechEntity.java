@@ -885,6 +885,9 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.set(FINISH, KaijuEntity.FINISH_KILL + 8);
         k.beginFinished(this);
         triggerAnim("attack", "finisher");
+        if (level() instanceof ServerLevel s0)
+            com.ironcolossi.network.CinematicPacket.near(s0, position(), 140, new com.ironcolossi.network.CinematicPacket(
+                    com.ironcolossi.network.CinematicPacket.FINISHER, getId(), k.getId(), position(), "Finisher", k.getDisplayName().getString() + " down"));
         playAt(ModSounds.MECH_SERVO.get(), spec.shoulderY(), 6f, 0.7f);
         fx(FightPacket.FINISHER, k.getId(), 0, 0);
     }

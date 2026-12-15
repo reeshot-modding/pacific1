@@ -69,6 +69,7 @@ public class AirliftEntity extends Entity implements GeoEntity {
 
     private UUID mechId;
     @Nullable private UUID callerId;
+    private boolean dropScene;
     private Vec3 target = Vec3.ZERO;
     private double groundY, cruiseY;
     private Phase phase = Phase.CRUISE;
@@ -201,6 +202,14 @@ public class AirliftEntity extends Entity implements GeoEntity {
             case DESCEND -> {
                 double h = mech == null ? 80 : mech.getBbHeight();
                 double want = groundY + h + GAP;
+                if (!dropScene && mech != null && getY() - want < 22 && callerId != null) {      // the caller gets the drop cutscene
+                    dropScene = true;
+                    ServerPlayer caller = sl.getServer().getPlayerList().getPlayer(callerId);
+                    if (caller != null && caller.distanceToSqr(mech) < 300 * 300 && caller.getVehicle() == null)
+                        com.ironcolossi.network.CinematicPacket.to(caller, new com.ironcolossi.network.CinematicPacket(
+                                com.ironcolossi.network.CinematicPacket.MECH_DROP, mech.getId(), getId(), new Vec3(target.x, groundY, target.z),
+                                mech.getSpec().displayName(), "Deployed"));
+                }
                 steer(new Vec3(target.x, want, target.z), getY() - want > 30 ? 0.7 : 0.22, 0.02);
                 carry(mech);
                 if (getY() - want < 0.35) {

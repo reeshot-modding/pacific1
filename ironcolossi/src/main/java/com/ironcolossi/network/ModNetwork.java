@@ -11,7 +11,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.Optional;
 
 public class ModNetwork {
-    private static final String VERSION = "6";
+    private static final String VERSION = "7";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(IronColossi.MODID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -21,6 +21,7 @@ public class ModNetwork {
         CHANNEL.registerMessage(id++, ShakePacket.class, ShakePacket::encode, ShakePacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); });
         CHANNEL.registerMessage(id++, PilotPacket.class, PilotPacket::encode, PilotPacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); });
         CHANNEL.registerMessage(id++, FightPacket.class, FightPacket::encode, FightPacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); });
+        CHANNEL.registerMessage(id++, CinematicPacket.class, CinematicPacket::encode, CinematicPacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); });
         CHANNEL.registerMessage(id++, StationPacket.class, StationPacket::encode, StationPacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); });
         // loadout goes both ways, so it is registered without a fixed direction
         CHANNEL.registerMessage(id++, LoadoutPacket.class, LoadoutPacket::encode, LoadoutPacket::new, (m, c) -> { c.get().enqueueWork(() -> m.handle(c)); c.get().setPacketHandled(true); }, Optional.empty());

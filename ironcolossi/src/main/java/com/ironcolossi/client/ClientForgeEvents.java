@@ -6,6 +6,7 @@ import com.ironcolossi.entity.WeaponType;
 import com.ironcolossi.network.ModNetwork;
 import com.ironcolossi.network.PilotPacket;
 import com.ironcolossi.network.WeaponPacket;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
@@ -33,6 +34,16 @@ public class ClientForgeEvents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         TitanCamera.tick(mc);
+        Cinematics.tick(mc);
+        while (ModKeys.CINEMA.consumeClick()) Cinematics.toggleFree(mc);
+        if (Cinematics.active()) {                                    // controls are held during a cutscene
+            for (KeyMapping k : ModKeys.WEAPONS) while (k.consumeClick()) {}
+            while (ModKeys.BOARD.consumeClick()) {}
+            while (ModKeys.INTERIOR.consumeClick()) {}
+            FightFx.tick(mc, null);
+            BattleMusic.tick(mc);
+            return;
+        }
         MechEntity mech = mc.player.getVehicle() instanceof MechEntity m ? m : null;
         TargetLock.tick(mc, mech);
 
@@ -62,6 +73,17 @@ public class ClientForgeEvents {
         event.setFOV(event.getFOV() * (1.0 + 0.08 * ramp) * FightFx.fovKick(pt));
     }
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void cinemaFov(ViewportEvent.ComputeFov event) { Cinematics.fov(event); }
+
+    @SubscribeEvent
+    public static void cinemaInput(net.minecraftforge.client.event.MovementInputUpdateEvent event) { Cinematics.input(event); }
+
+    @SubscribeEvent
+    public static void cinemaOverlay(net.minecraftforge.client.event.RenderGuiEvent.Post event) {
+        Cinematics.render(event.getGuiGraphics(), event.getPartialTick());
+    }
+
     private static void fire(MechEntity mech, int slot) {
         WeaponType w = mech.getWeapon(slot);
         // a piloted mech's movement is simulated on this client, so jumps and dashes are applied here
@@ -78,6 +100,7 @@ public class ClientForgeEvents {
     @SubscribeEvent
     public static void hideVanillaHud(RenderGuiOverlayEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        if (Cinematics.anyCamera()) { event.setCanceled(true); return; }   // cutscenes / cinematic camera: no HUD at all
         if (mc.player == null || !(mc.player.getVehicle() instanceof MechEntity)) return;
         ResourceLocation id = event.getOverlay().id();
         for (VanillaGuiOverlay o : new VanillaGuiOverlay[]{VanillaGuiOverlay.HOTBAR, VanillaGuiOverlay.CROSSHAIR, VanillaGuiOverlay.PLAYER_HEALTH,
@@ -107,7 +130,8 @@ public class ClientForgeEvents {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void camera(ViewportEvent.ComputeCameraAngles event) {
-        TitanCamera.position(event);
+        if (Cinematics.anyCamera()) Cinematics.camera(event);
+        else TitanCamera.position(event);
         float s = ClientShake.get();
         if (s <= 0) return;
         event.setPitch(event.getPitch() + (RANDOM.nextFloat() - 0.5f) * s * 2f);
