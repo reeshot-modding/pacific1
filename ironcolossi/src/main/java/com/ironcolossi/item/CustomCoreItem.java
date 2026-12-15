@@ -28,10 +28,11 @@ import java.util.List;
 public class CustomCoreItem extends Item {
     public CustomCoreItem(Properties props) { super(props); }
 
-    public static ItemStack make(Item item, int parts, String name) {
+    public static ItemStack make(Item item, int parts, int extra, String name) {
         ItemStack s = new ItemStack(item);
         CompoundTag t = s.getOrCreateTag();
         t.putInt("Parts", parts);
+        t.putInt("Extra", extra);
         if (name != null && !name.isBlank()) {
             t.putString("MechName", name);
             s.setHoverName(Component.literal(name + " Core").withStyle(ChatFormatting.AQUA));
@@ -40,6 +41,7 @@ public class CustomCoreItem extends Item {
     }
 
     public static int parts(ItemStack s) { return s.hasTag() ? s.getTag().getInt("Parts") : 0; }
+    public static int extra(ItemStack s) { return s.hasTag() && s.getTag().contains("Extra") ? s.getTag().getInt("Extra") : MechParts.defaultExtra(); }
     public static String name(ItemStack s) { return s.hasTag() ? s.getTag().getString("MechName") : ""; }
 
     @Override
@@ -54,7 +56,7 @@ public class CustomCoreItem extends Item {
         mech.moveTo(at.x, y, at.z, yaw, 0);
         mech.yBodyRot = yaw;
         mech.yHeadRot = yaw;
-        mech.setParts(parts(ctx.getItemInHand()), name(ctx.getItemInHand()));
+        mech.setParts(parts(ctx.getItemInHand()), extra(ctx.getItemInHand()), name(ctx.getItemInHand()));
         level.addFreshEntity(mech);
         level.playSound(null, at.x, y + 40, at.z, ModSounds.MECH_POWER_UP.get(), SoundSource.NEUTRAL, 6f, 0.9f);
         TitanUtil.particles(level, ParticleTypes.CLOUD, new Vec3(at.x, y + 1, at.z), 200, 12, 1, 12, 0.2);
@@ -68,6 +70,8 @@ public class CustomCoreItem extends Item {
         tip.add(Component.translatable("item.ironcolossi.mech_core.tip1").withStyle(ChatFormatting.AQUA));
         for (int slot = 0; slot < 4; slot++)
             tip.add(Component.literal(" " + MechParts.SLOT_NAMES[slot] + ": " + MechParts.partName(slot, MechParts.get(p, slot))).withStyle(ChatFormatting.GRAY));
-        tip.add(Component.literal(" Hull " + (int) MechParts.hull(p)).withStyle(ChatFormatting.DARK_AQUA));
+        int e = extra(stack);
+        if (MechParts.back(e) > 0) tip.add(Component.literal(" Back: " + MechParts.backName(MechParts.back(e))).withStyle(ChatFormatting.GRAY));
+        tip.add(Component.literal(" Hull " + (int) MechParts.hull(p, e)).withStyle(ChatFormatting.DARK_AQUA));
     }
 }

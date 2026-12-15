@@ -95,6 +95,9 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         this.bossEvent = (ServerBossEvent) new ServerBossEvent(getDisplayName(), barColor(), BossEvent.BossBarOverlay.NOTCHED_10).setDarkenScreen(true);
         cooldowns.put("roar", 200);
         cooldowns.put("seize", 220);
+        cooldowns.put("charge", 260);
+        cooldowns.put("quake", 340);
+        cooldowns.put("frenzy", 120);
     }
 
     // ------------------------------------------------------------------ to implement
@@ -155,7 +158,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             staggerTicks = 0;
             setNoGravity(true);
             setDeltaMovement(Vec3.ZERO);
-            playAt(ModSounds.KAIJU_PAIN.get(), 8f, roarPitch());
+            playAt(ModSounds.voice(kaijuId(), "pain"), 8f, 1f);
         } else {
             setNoGravity(flies());
             fallDistance = 0;
@@ -171,7 +174,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         staggerTicks = Math.max(staggerTicks, ticks);
         entityData.set(STUNNED, true);
         if (fresh || ticks >= 70) triggerAnim("attack", ticks >= 70 ? "knockdown" : "stagger");
-        playAt(ModSounds.KAIJU_PAIN.get(), 8f, roarPitch() * (0.9f + random.nextFloat() * 0.2f));
+        playAt(ModSounds.voice(kaijuId(), "pain"), 8f, 1f * (0.9f + random.nextFloat() * 0.2f));
         if (level() instanceof ServerLevel sl)
             TitanUtil.particles(sl, new DustParticleOptions(ichorColor(), 3f), local(0, 40, -10), 60, 6, 10, 6, 0.4);
     }
@@ -186,7 +189,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     /** Held too long: it wrenches free and rakes the mech. */
     public void breakHold(MechEntity m) {
         triggerAnim("attack", "flinch");
-        playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch());
+        playAt(ModSounds.voice(kaijuId(), "snarl"), 9f, 1f);
         m.hurt(damageSources().mobAttack(this), dmg(30));
         if (level() instanceof ServerLevel sl) ModNetwork.shake(sl, position(), 0.9f, 120);
     }
@@ -201,7 +204,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         setDeltaMovement(velocity);
         hasImpulse = true;
         hurtMarked = true;
-        playAt(ModSounds.KAIJU_PAIN.get(), 9f, roarPitch() * 0.85f);
+        playAt(ModSounds.voice(kaijuId(), "pain"), 9f, 1f * 0.85f);
     }
 
     /** Smashed straight down into the ground by a mech. */
@@ -234,7 +237,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         grappleTicks = 0;
         interrupt();
         triggerAnim("attack", "grapple");
-        playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch() * 0.9f);
+        playAt(ModSounds.voice(kaijuId(), "snarl"), 9f, 1f * 0.9f);
         return true;
     }
 
@@ -250,7 +253,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
                 TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, c, 30, 6, 10, 6, 0.6);
                 ModNetwork.shake(sl, c, 0.7f, 100);
             }
-            if (random.nextInt(2) == 0) playAt(ModSounds.KAIJU_SNARL.get(), 8f, roarPitch());
+            if (random.nextInt(2) == 0) playAt(ModSounds.voice(kaijuId(), "snarl"), 8f, 1f);
         }
     }
 
@@ -278,6 +281,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     protected int dodgeHint(String name) {
         return switch (name) {
             case "seize" -> 4;
+            case "frenzy" -> 3;
+            case "quake" -> 2;
             case "roar", "gale", "pulse", "wave" -> 3;
             case "bite", "smash", "slam", "geyser", "coil", "pincer", "leap", "eruption" -> 2;
             default -> random.nextInt(2);
@@ -286,6 +291,8 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
 
     /** Pitch of this kaiju's voice (all kaiju share the synthesised roars, pitched per species). */
     protected float roarPitch() { return 1.0f; }
+    /** Pitch for the kaiju's own voice set (already tuned per kaiju): only a little variation. */
+    protected float voicePitch() { return 1.0f; }
 
     public int getEmerging() { return entityData.get(EMERGING); }
     public void setEmerging(int t) { entityData.set(EMERGING, t); }
@@ -331,6 +338,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             int t = ++attackTick;
             String name = currentAttack;
             if (name.equals("seize")) seizeTick(t, target);
+            else if (isUniversal(name)) universalTick(name, t, target);
             else attackTick(name, t, target);
             if (currentAttack == null) return;              // interrupted from inside the attack
             if (t == impactTick(name) && isGrappleAttack(name) && target instanceof MechEntity m && edgeDistance(m) < 20
@@ -343,6 +351,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         if (target == null) { wander(); return; }
         double edge = edgeDistance(target);
         if (trySeize(target, edge)) return;
+        if (tryUniversal(target, edge)) return;
         String choice = chooseAttack(target, edge);
         if (choice != null && canStartAttack(target, choice)) startAttack(choice);
         else approach(target, edge);
@@ -373,7 +382,131 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     protected List<Attack> allAttacks() {
         List<Attack> list = new java.util.ArrayList<>(attacks());
         list.add(SEIZE);
+        list.add(CHARGE);
+        list.add(QUAKE);
+        list.add(FRENZY);
         return list;
+    }
+
+    // ------------------------------------------------------------------ v0.12: attacks every kaiju has
+    /** Bull rush from range: it lowers its head, roars, then thunders in a straight line (sidestep it). */
+    public static final Attack CHARGE = new Attack("charge", 72, 520);
+    /** Ground pound: a shockwave ring rolls outward across the ground (dodge as it reaches you). */
+    public static final Attack QUAKE = new Attack("quake", 62, 420);
+    /** Enraged only: a three-hit flurry at close range (guard it). */
+    public static final Attack FRENZY = new Attack("frenzy", 54, 260);
+    private static final int CHARGE_GO = 22, QUAKE_HIT = 24, QUAKE_SPEED = 3;
+    private static final int[] FRENZY_HITS = {12, 26, 40};
+    private Vec3 chargeDir;
+    private boolean chargeHit;
+
+    protected boolean isUniversal(String n) { return n.equals("charge") || n.equals("quake") || n.equals("frenzy"); }
+    /** Kaiju that can't bull-rush (fliers) opt out. */
+    protected boolean canCharge() { return !flies(); }
+    protected boolean canQuake() { return !flies(); }
+    /** Rough reach of the jaws/claws in front of the body. */
+    protected double frontReach() { return getBbWidth() * 0.55 + 12; }
+
+    private boolean tryUniversal(LivingEntity target, double edge) {
+        if (getHeldBy() >= 0 || isStaggered()) return false;
+        String pick = null;
+        if (canCharge() && edge > 45 && edge < 170 && ready("charge") && random.nextInt(35) == 0) pick = "charge";
+        else if (canQuake() && edge < 75 && ready("quake") && random.nextInt(isEnraged() ? 40 : 70) == 0) pick = "quake";
+        else if (isEnraged() && edge < 22 && ready("frenzy") && random.nextInt(18) == 0) pick = "frenzy";
+        if (pick == null || !canStartAttack(target, pick)) return false;
+        startAttack(pick);
+        return true;
+    }
+
+    /** Ticks until the attack lands on the given target (for the pilot's warning). */
+    protected int universalImpact(String name, LivingEntity target) {
+        double edge = target == null ? 0 : Math.max(0, edgeDistance(target));
+        return switch (name) {
+            case "charge" -> CHARGE_GO + (int) Math.min(45, edge / 1.9);
+            case "quake" -> QUAKE_HIT + (int) Math.min(30, edge / QUAKE_SPEED);
+            case "frenzy" -> FRENZY_HITS[0];
+            default -> -1;
+        };
+    }
+
+    private void universalTick(String name, int t, LivingEntity target) {
+        ServerLevel sl = (ServerLevel) level();
+        switch (name) {
+            case "charge" -> {
+                if (t < CHARGE_GO) {                                            // wind-up: head down, paw the ground
+                    if (target != null) turnToward(target.getX(), target.getZ(), 6f);
+                    if (t == 6) playAt(ModSounds.voice(kaijuId(), "roar"), roarVolume(), 1.05f);
+                    if (t % 5 == 0) TitanUtil.particles(sl, ParticleTypes.CAMPFIRE_COSY_SMOKE, local(0, 2, 10), 12, 8, 1, 8, 0.02);
+                    return;
+                }
+                if (t == CHARGE_GO) {
+                    chargeDir = Vec3.directionFromRotation(0, getYRot());
+                    chargeHit = false;
+                    playAt(ModSounds.KAIJU_CHARGE.get(), 10f, 1f);
+                }
+                if (chargeDir == null || t > CHARGE_GO + 42 || chargeHit) return;
+                Vec3 v = chargeDir.scale(isEnraged() ? 2.1 : 1.7);
+                setDeltaMovement(v.x, getDeltaMovement().y, v.z);
+                if (t % 2 == 0) {
+                    Vec3 front = local(0, 10, -frontReach() + 6);
+                    com.ironcolossi.world.Destruction.crater(sl, front, 7, this, 0.3f, false, false);
+                    TitanUtil.particles(sl, ParticleTypes.CLOUD, local(0, 2, 0), 20, 10, 1, 10, 0.05);
+                    ModNetwork.shake(sl, position(), 0.6f, 120);
+                }
+                for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4, 0, 4).move(chargeDir.scale(6)),
+                        e -> e != this && !(e instanceof KaijuEntity) && e.isAlive())) {
+                    e.hurt(damageSources().mobAttack(this), dmg(e instanceof MechEntity ? 120 : 40));
+                    e.push(chargeDir.x * 3, 0.6, chargeDir.z * 3);
+                    if (e instanceof MechEntity) {
+                        chargeHit = true;
+                        playAt(ModSounds.MECH_IMPACT.get(), 10f, 0.6f);
+                        ModNetwork.shake(sl, e.position(), 1.8f, 160);
+                    }
+                }
+            }
+            case "quake" -> {
+                if (target != null && t < 12) turnToward(target.getX(), target.getZ(), 4f);
+                if (t == QUAKE_HIT) {
+                    playAt(ModSounds.KAIJU_QUAKE.get(), 12f, 1f);
+                    TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, local(0, 0, -frontReach() * 0.5), 4, 8, 0, 8, 0);
+                    ModNetwork.shake(sl, position(), 2.2f, 260);
+                }
+                if (t < QUAKE_HIT) return;
+                double r = (t - QUAKE_HIT) * QUAKE_SPEED + 6;
+                if (r > 100) return;
+                Vec3 c = position();
+                for (int i = 0; i < 48; i++) {                                  // the ring of churned ground
+                    double a = i / 48.0 * Math.PI * 2 + t * 0.07;
+                    Vec3 p = c.add(Math.cos(a) * r, 0.5, Math.sin(a) * r);
+                    TitanUtil.particles(sl, ParticleTypes.CAMPFIRE_COSY_SMOKE, p, 1, 0.5, 0.2, 0.5, 0.04);
+                    if (i % 6 == 0) TitanUtil.particles(sl, ParticleTypes.EXPLOSION, p, 1, 0.5, 0, 0.5, 0);
+                }
+                for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(r + 4, 6, r + 4),
+                        e -> e != this && !(e instanceof KaijuEntity) && e.isAlive() && e.onGround())) {
+                    double d = Math.sqrt(e.distanceToSqr(c.x, e.getY(), c.z));
+                    if (Math.abs(d - r) > QUAKE_SPEED + 1.5) continue;
+                    float falloff = (float) Math.max(0.35, 1 - r / 110);
+                    e.hurt(damageSources().mobAttack(this), dmg(e instanceof MechEntity ? 75 : 20) * falloff);
+                    e.push(0, 0.8, 0);
+                }
+                if ((t - QUAKE_HIT) % 6 == 0 && r < 60) com.ironcolossi.world.Destruction.crater(sl,
+                        c.add(random.nextGaussian() * r * 0.5, 0, random.nextGaussian() * r * 0.5), 3, this, 0.25f, false, false);
+            }
+            case "frenzy" -> {
+                if (target != null) turnToward(target.getX(), target.getZ(), 5f);
+                for (int k = 0; k < FRENZY_HITS.length; k++) {
+                    if (t == FRENZY_HITS[k]) {
+                        Vec3 c = local(k == 1 ? -8 : 8, getBbHeight() * 0.4, -frontReach());
+                        TitanUtil.hurtArea(this, TitanUtil.boxAt(c, 16, 22, 14), dmg(k == 2 ? 70 : 45), 2.5, 0.4);
+                        TitanUtil.particles(sl, ParticleTypes.SWEEP_ATTACK, c, 6, 6, 6, 6, 0);
+                        playAt(ModSounds.voice(kaijuId(), "snarl"), 8f, 1.05f + k * 0.05f);
+                        ModNetwork.shake(sl, c, 0.8f, 100);
+                    }
+                    if (k + 1 < FRENZY_HITS.length && t == FRENZY_HITS[k] + 2 && target instanceof MechEntity m && m.isVehicle())
+                        m.telegraph(this, FRENZY_HITS[k + 1] - t, 3);                 // warn for the next swing
+                }
+            }
+        }
     }
 
     private boolean trySeize(LivingEntity target, double edge) {
@@ -416,7 +549,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
             ripSide = m.armLost(0) ? 1 : m.armLost(1) ? 0 : random.nextInt(2);
             m.beginArmTear(this, ripSide, RIP_TICKS + 4);
             triggerAnim("attack", "seize_rip");
-            playAt(ModSounds.KAIJU_SNARL.get(), 9f, roarPitch() * 0.8f);
+            playAt(ModSounds.voice(kaijuId(), "snarl"), 9f, 1f * 0.8f);
         } else {
             m.hurt(damageSources().mobAttack(this), dmg(90));
             roarSound();
@@ -431,10 +564,10 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
         attackTick = 0;
         cooldowns.put(name, a.cooldown());
         triggerAnim("attack", name);
-        if (!name.equals("roar")) playAt(ModSounds.KAIJU_SNARL.get(), 7f, roarPitch() * (0.9f + random.nextFloat() * 0.2f));
+        if (!name.equals("roar")) playAt(ModSounds.voice(kaijuId(), "snarl"), 7f, 1f * (0.9f + random.nextFloat() * 0.2f));
         onAttackStart(name);
         if (getTarget() instanceof MechEntity m && m.isVehicle() && distanceTo(m) < 180) {   // warn the pilot
-            int it = name.equals("seize") ? SEIZE_IMPACT : impactTick(name);
+            int it = name.equals("seize") ? SEIZE_IMPACT : isUniversal(name) ? universalImpact(name, m) : impactTick(name);
             if (it > 0) {
                 if (isProjectileAttack(name)) it += (int) Math.min(40, Math.max(0, edgeDistance(m)) / 2.6);
                 m.telegraph(this, it, dodgeHint(name));
@@ -512,7 +645,7 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
 
     // ------------------------------------------------------------------ shared attack effects
     protected void roarSound() {
-        playAt(ModSounds.KAIJU_ROAR.get(), roarVolume(), roarPitch());
+        playAt(ModSounds.voice(kaijuId(), "roar"), roarVolume(), 1f);
     }
 
     protected void playAt(SoundEvent s, float vol, float pitch) {
@@ -690,9 +823,9 @@ public abstract class KaijuEntity extends Monster implements GeoEntity {
     @Override public AABB getBoundingBoxForCulling() { return getBoundingBox().inflate(60, 20, 70); }
     @Override public int getAmbientSoundInterval() { return 220; }
     @Override protected float getSoundVolume() { return 8f; }
-    @Override public float getVoicePitch() { return roarPitch() * (0.92f + random.nextFloat() * 0.16f); }
+    @Override public float getVoicePitch() { return 0.94f + random.nextFloat() * 0.12f; }
     @Override protected SoundEvent getAmbientSound() { return ModSounds.KAIJU_GROWL.get(); }
-    @Override protected SoundEvent getHurtSound(DamageSource s) { return ModSounds.KAIJU_PAIN.get(); }
+    @Override protected SoundEvent getHurtSound(DamageSource s) { return ModSounds.voice(kaijuId(), "pain"); }
     @Override protected SoundEvent getDeathSound() { return ModSounds.KAIJU_DEATH.get(); }
 
     @Override

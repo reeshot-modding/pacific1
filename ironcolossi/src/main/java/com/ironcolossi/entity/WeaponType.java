@@ -17,7 +17,13 @@ public enum WeaponType {
     SKY_LEAP("leap", "Sky Leap", 60, 200, Impulse.LEAP),
     FLAMETHROWER("flame", "Flamethrower", 50, 160, Impulse.NONE),
     MAGMA_MORTAR("mortar", "Magma Mortar", 32, 120, Impulse.NONE),
-    INFERNO_BURST("burst", "Inferno Burst", 36, 180, Impulse.NONE);
+    INFERNO_BURST("burst", "Inferno Burst", 36, 180, Impulse.NONE),
+    // v0.12
+    RAILGUN("cannon", "Railgun", 34, 170, Impulse.NONE),
+    ROTARY_CANNON("beam", "Rotary Cannon", 44, 110, Impulse.NONE),
+    PILE_DRIVER("punch", "Pile Driver", 22, 90, Impulse.NONE),
+    EMP_PULSE("fortify", "EMP Pulse", 30, 520, Impulse.NONE),
+    CLUSTER_SALVO("missiles", "Cluster Salvo", 44, 260, Impulse.NONE);
 
     public enum Impulse { NONE, DASH, LEAP }
 

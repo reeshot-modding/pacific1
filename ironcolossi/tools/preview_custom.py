@@ -10,11 +10,13 @@ def data():
     src = open("../src/main/java/com/ironcolossi/entity/MechPartsData.java").read()
     def arr(n):
         m = re.search(n + r" = \{([^}]*)\}", src); return [x.strip().strip('"') for x in m.group(1).split(",")]
-    return {k: arr(k) for k in ["HEADS", "TORSOS", "ARMS", "LEGS", "TORSO_SX", "TORSO_SY", "TORSO_NECK", "ARMS_SX", "ARMS_SY", "LEGS_HIP"]}
+    return {k: arr(k) for k in ["HEADS", "TORSOS", "ARMS", "LEGS", "TORSO_SX", "TORSO_SY", "TORSO_NECK", "ARMS_SX", "ARMS_SY", "LEGS_HIP",
+                                "TORSO_BACK_Y", "TORSO_BACK_Z", "BACKS"]}
 
-def render(parts, anim=None, t=0.0, yaw=30, pitch=10, size=360, out="/tmp/custom.png", stage=0):
+def render(parts, anim=None, t=0.0, yaw=30, pitch=10, size=360, out="/tmp/custom.png", stage=0, back=0, paint=None):
+    """paint: optional (primary, secondary, accent) hex colours applied through the paint masks, like the game does."""
     D = data(); h, tt, a, l = parts
-    sel = {"head": D["HEADS"][h], "torso": D["TORSOS"][tt], "arms": D["ARMS"][a], "legs": D["LEGS"][l]}
+    sel = {"head": D["HEADS"][h], "torso": D["TORSOS"][tt], "arms": D["ARMS"][a], "legs": D["LEGS"][l], "back": D["BACKS"][back]}
     geo = json.load(open(f"{ASSETS}/geo/entity/custom_mech.geo.json"))["minecraft:geometry"][0]
     bones = geo["bones"]
     pose = {}
@@ -26,6 +28,7 @@ def render(parts, anim=None, t=0.0, yaw=30, pitch=10, size=360, out="/tmp/custom
     Z = np.zeros(3)
     pose["left_socket"] = (Z, np.array([dx, dy, 0.])); pose["right_socket"] = (Z, np.array([-dx, dy, 0.]))
     pose["neck_socket"] = (Z, np.array([0., neck, 0.])); pose["lift"] = (Z, np.array([0., lift, 0.]))
+    pose["back_socket"] = (Z, np.array([0., float(D["TORSO_BACK_Y"][tt]), float(D["TORSO_BACK_Z"][tt])]))
     mats = _bone_matrices(bones, pose)
     hidden = set()
     by = {b["name"]: b for b in bones}
@@ -47,7 +50,16 @@ def render(parts, anim=None, t=0.0, yaw=30, pitch=10, size=360, out="/tmp/custom
             cubes.append({k: c[k] for k in ("origin", "size", "rotation", "pivot") if k in c})
             for f, uv in c["uv"].items(): pos[(ci, f)] = (uv["uv"][0], uv["uv"][1], uv["uv_size"][0], uv["uv_size"][1])
             cm.append(mats[b["name"]])
-    tex = np.array(Image.open(f"{ASSETS}/textures/entity/custom_mech.png").convert("RGB"))
+    tex = np.array(Image.open(f"{ASSETS}/textures/entity/custom_mech.png").convert("RGB")).astype(np.float32)
+    if paint:
+        for i, hx in enumerate(paint, 1):
+            if hx is None: continue
+            m = Image.open(f"{ASSETS}/textures/entity/custom_mech_paint{i}.png")
+            m = np.array(m.resize((tex.shape[1], tex.shape[0]), Image.NEAREST))
+            on = m[..., 3] > 0
+            c = np.array([min(255, int(hx[k:k + 2], 16) * 1.25) for k in (1, 3, 5)], np.float32)
+            tex[on] = c * (m[on][:, :1] / 255.0)
+    tex = tex.clip(0, 255).astype(np.uint8)
     glow = np.array(Image.open(f"{ASSETS}/textures/entity/custom_mech_glowmask.png"))[..., 3] > 0
     return preview_real("custom_mech", cubes, pos, tex, glow, size=size, mats=cm, out_path=out, views=[("v", yaw, pitch)])
 

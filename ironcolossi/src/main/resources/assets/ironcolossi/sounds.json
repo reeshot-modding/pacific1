@@ -434,5 +434,394 @@
         "attenuation_distance": 16
       }
     ]
+  },
+  "railgun_charge": {
+    "subtitle": "subtitles.ironcolossi.railgun_charge",
+    "sounds": [
+      {
+        "name": "ironcolossi:railgun_charge",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "railgun_fire": {
+    "subtitle": "subtitles.ironcolossi.railgun_fire",
+    "sounds": [
+      {
+        "name": "ironcolossi:railgun_fire1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:railgun_fire2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "rotary_spin": {
+    "subtitle": "subtitles.ironcolossi.rotary_spin",
+    "sounds": [
+      {
+        "name": "ironcolossi:rotary_spin",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "rotary_fire": {
+    "subtitle": "subtitles.ironcolossi.rotary_fire",
+    "sounds": [
+      {
+        "name": "ironcolossi:rotary_fire1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "ironcolossi:rotary_fire2",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "ironcolossi:rotary_fire3",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "pile_driver": {
+    "subtitle": "subtitles.ironcolossi.pile_driver",
+    "sounds": [
+      {
+        "name": "ironcolossi:pile_driver1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "ironcolossi:pile_driver2",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "emp_charge": {
+    "subtitle": "subtitles.ironcolossi.emp_charge",
+    "sounds": [
+      {
+        "name": "ironcolossi:emp_charge",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "emp_blast": {
+    "subtitle": "subtitles.ironcolossi.emp_blast",
+    "sounds": [
+      {
+        "name": "ironcolossi:emp_blast",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "mech_hydraulic": {
+    "subtitle": "subtitles.ironcolossi.mech_hydraulic",
+    "sounds": [
+      {
+        "name": "ironcolossi:mech_hydraulic1",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "ironcolossi:mech_hydraulic2",
+        "attenuation_distance": 32
+      },
+      {
+        "name": "ironcolossi:mech_hydraulic3",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "building_collapse": {
+    "subtitle": "subtitles.ironcolossi.building_collapse",
+    "sounds": [
+      {
+        "name": "ironcolossi:building_collapse1",
+        "attenuation_distance": 160
+      },
+      {
+        "name": "ironcolossi:building_collapse2",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "kaiju_charge": {
+    "subtitle": "subtitles.ironcolossi.kaiju_charge",
+    "sounds": [
+      {
+        "name": "ironcolossi:kaiju_charge",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "kaiju_quake": {
+    "subtitle": "subtitles.ironcolossi.kaiju_quake",
+    "sounds": [
+      {
+        "name": "ironcolossi:kaiju_quake1",
+        "attenuation_distance": 160
+      },
+      {
+        "name": "ironcolossi:kaiju_quake2",
+        "attenuation_distance": 160
+      }
+    ]
+  },
+  "gravemaw_roar": {
+    "subtitle": "subtitles.ironcolossi.gravemaw_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:gravemaw_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:gravemaw_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "gravemaw_snarl": {
+    "subtitle": "subtitles.ironcolossi.gravemaw_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:gravemaw_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:gravemaw_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:gravemaw_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "gravemaw_pain": {
+    "subtitle": "subtitles.ironcolossi.gravemaw_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:gravemaw_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:gravemaw_pain2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "cragback_roar": {
+    "subtitle": "subtitles.ironcolossi.cragback_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:cragback_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:cragback_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "cragback_snarl": {
+    "subtitle": "subtitles.ironcolossi.cragback_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:cragback_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:cragback_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:cragback_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "cragback_pain": {
+    "subtitle": "subtitles.ironcolossi.cragback_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:cragback_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:cragback_pain2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "skyreaver_roar": {
+    "subtitle": "subtitles.ironcolossi.skyreaver_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:skyreaver_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:skyreaver_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "skyreaver_snarl": {
+    "subtitle": "subtitles.ironcolossi.skyreaver_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:skyreaver_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:skyreaver_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:skyreaver_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "skyreaver_pain": {
+    "subtitle": "subtitles.ironcolossi.skyreaver_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:skyreaver_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:skyreaver_pain2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "tidewrath_roar": {
+    "subtitle": "subtitles.ironcolossi.tidewrath_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:tidewrath_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:tidewrath_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "tidewrath_snarl": {
+    "subtitle": "subtitles.ironcolossi.tidewrath_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:tidewrath_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:tidewrath_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:tidewrath_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "tidewrath_pain": {
+    "subtitle": "subtitles.ironcolossi.tidewrath_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:tidewrath_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:tidewrath_pain2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "magmaroth_roar": {
+    "subtitle": "subtitles.ironcolossi.magmaroth_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:magmaroth_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:magmaroth_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "magmaroth_snarl": {
+    "subtitle": "subtitles.ironcolossi.magmaroth_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:magmaroth_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:magmaroth_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:magmaroth_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "magmaroth_pain": {
+    "subtitle": "subtitles.ironcolossi.magmaroth_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:magmaroth_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:magmaroth_pain2",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "broodmother_roar": {
+    "subtitle": "subtitles.ironcolossi.broodmother_roar",
+    "sounds": [
+      {
+        "name": "ironcolossi:broodmother_roar1",
+        "attenuation_distance": 96
+      },
+      {
+        "name": "ironcolossi:broodmother_roar2",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "broodmother_snarl": {
+    "subtitle": "subtitles.ironcolossi.broodmother_snarl",
+    "sounds": [
+      {
+        "name": "ironcolossi:broodmother_snarl1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:broodmother_snarl2",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:broodmother_snarl3",
+        "attenuation_distance": 56
+      }
+    ]
+  },
+  "broodmother_pain": {
+    "subtitle": "subtitles.ironcolossi.broodmother_pain",
+    "sounds": [
+      {
+        "name": "ironcolossi:broodmother_pain1",
+        "attenuation_distance": 56
+      },
+      {
+        "name": "ironcolossi:broodmother_pain2",
+        "attenuation_distance": 56
+      }
+    ]
   }
 }

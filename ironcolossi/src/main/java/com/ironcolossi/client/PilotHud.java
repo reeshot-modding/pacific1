@@ -60,7 +60,7 @@ public class PilotHud implements IGuiOverlay {
         if (lastHp >= 0 && hp < lastHp - 0.002f) lastHitTime = time;
         lastHp = hp;
         hpTrail = hpTrail < 0 ? hp : Math.max(hp, hpTrail - 0.004f);
-        List<KaijuEntity> kaiju = mc.level.getEntitiesOfClass(KaijuEntity.class, mech.getBoundingBox().inflate(450),
+        List<KaijuEntity> kaiju = mc.level.getEntitiesOfClass(KaijuEntity.class, mech.getBoundingBox().inflate(mech.lockRange()),
                 k -> k.isAlive() && !k.isDeadOrDying());
         KaijuEntity lock = TargetLock.target(mc), soft = TargetLock.soft(mc);
 

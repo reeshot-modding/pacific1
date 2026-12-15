@@ -40,7 +40,7 @@ public class MechModel extends GeoModel<MechEntity> {
                 if (i < 0) continue;
                 String tag = n.substring(i + 2);
                 int u = tag.indexOf('_');
-                int slot = switch (tag.substring(0, u)) { case "head" -> 0; case "torso" -> 1; case "arms" -> 2; default -> 3; };
+                int slot = switch (tag.substring(0, u)) { case "head" -> 0; case "torso" -> 1; case "arms" -> 2; case "back" -> 4; default -> 3; };
                 partBones.add(new PartBone(b, slot, tag.substring(u + 1), n.substring(0, i)));
             }
             bakedFor = all.size();
@@ -65,8 +65,10 @@ public class MechModel extends GeoModel<MechEntity> {
         int stage = mech.damageStage();
         if (mech.isCustom()) {
             int parts = mech.getBuild();
+            int extra = mech.getExtra();
             String[] sel = {MechParts.variants(0)[MechParts.get(parts, 0)], MechParts.variants(1)[MechParts.get(parts, 1)],
-                    MechParts.variants(2)[MechParts.get(parts, 2)], MechParts.variants(3)[MechParts.get(parts, 3)]};
+                    MechParts.variants(2)[MechParts.get(parts, 2)], MechParts.variants(3)[MechParts.get(parts, 3)],
+                    MechParts.BACKS[MechParts.back(extra)]};
             for (PartBone pb : partBones())
                 pb.bone().setHidden(!pb.variant().equals(sel[pb.slot()]) || hiddenPart(pb.orig(), mech, stage));
             double[] sk = MechParts.sockets(parts);            // join the parts: shoulders, neck and body height
@@ -74,6 +76,14 @@ public class MechModel extends GeoModel<MechEntity> {
             setPos("right_socket", (float) -sk[0], (float) sk[1]);
             setPos("neck_socket", 0, (float) sk[2]);
             setPos("lift", 0, (float) sk[3]);
+            int t = MechParts.get(parts, MechParts.TORSO);              // back module sits on the torso's backpack
+            CoreGeoBone back = getAnimationProcessor().getBone("back_socket");
+            if (back != null) {
+                back.setPosY((float) com.ironcolossi.entity.MechPartsData.TORSO_BACK_Y[t]);
+                back.setPosZ((float) com.ironcolossi.entity.MechPartsData.TORSO_BACK_Z[t]);
+            }
+            CoreGeoBone dish = getAnimationProcessor().getBone("radar_dish__back_radar");
+            if (dish != null) dish.setRotY((mech.tickCount + state.getPartialTick()) * 0.06f);
         } else {
             for (String name : new String[]{"left_blade", "right_blade"}) {
                 CoreGeoBone blade = getAnimationProcessor().getBone(name);

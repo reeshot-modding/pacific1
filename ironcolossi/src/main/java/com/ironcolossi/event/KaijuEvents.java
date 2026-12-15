@@ -136,7 +136,8 @@ public final class KaijuEvents {
         var r = level.random;
         int packed = MechParts.pack(r.nextInt(MechParts.count(MechParts.HEAD)), r.nextInt(MechParts.count(MechParts.TORSO)),
                 r.nextInt(MechParts.count(MechParts.ARMS)), r.nextInt(MechParts.count(MechParts.LEGS)));
-        m.setParts(packed, BUILD_NAMES[r.nextInt(BUILD_NAMES.length)]);
+        int extra = MechParts.scheme(MechParts.withBack(0, r.nextInt(MechParts.count(MechParts.BACK))), 1 + r.nextInt(MechParts.SCHEMES.length - 1));
+        m.setParts(packed, extra, BUILD_NAMES[r.nextInt(BUILD_NAMES.length)]);
         m.setLivery(r.nextInt(MechEntity.LIVERIES.length));
         m.setNpc(true, null, home);
         return m;

@@ -666,6 +666,8 @@ def rotor_loop(seconds=4.0, seed=7):
 
 
 def generate(only=None):
+    import gen_sounds2
+    SOUNDS.update(gen_sounds2.SOUNDS2)
     data = {}
     rot, rr = rotor_loop()
     write_ogg(rot, f"{ASSETS}/sounds/airlift_rotor.ogg", rr)

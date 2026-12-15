@@ -169,6 +169,12 @@ public final class Destruction {
             if (falling.size() > 600) break;
         }
         if (falling.isEmpty()) return;
+        if (falling.size() > 60) {                                            // a real collapse: rumble, rubble and glass
+            BlockPos mid = falling.get(falling.size() / 2);
+            sl.playSound(null, mid, com.ironcolossi.registry.ModSounds.BUILDING_COLLAPSE.get(), net.minecraft.sounds.SoundSource.BLOCKS,
+                    Math.min(14f, 4f + falling.size() / 60f), 0.9f + sl.getRandom().nextFloat() * 0.2f);
+            com.ironcolossi.network.ModNetwork.shake(sl, Vec3.atCenterOf(mid), Math.min(1.5f, falling.size() / 300f), 160);
+        }
         RandomSource rnd = sl.getRandom();
         falling.sort((a, b) -> Integer.compare(a.getY(), b.getY()));          // bottom first, so the pile stacks up
         int budget = Config.DEBRIS.get() ? Math.max(0, Config.MAX_DEBRIS.get() - debrisCount(sl, Vec3.atCenterOf(c))) : 0;

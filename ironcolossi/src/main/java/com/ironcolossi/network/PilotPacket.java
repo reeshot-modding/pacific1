@@ -57,7 +57,7 @@ public class PilotPacket {
                 int[] slots = new int[MechEntity.SLOTS];
                 for (int i = 0; i < slots.length; i++) slots[i] = piloted.getWeapon(i).ordinal();
                 ModNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player),
-                        new LoadoutPacket(slots, piloted.getSpec().displayName(), piloted.getLivery()));
+                        new LoadoutPacket(slots, piloted.getSpec().displayName(), piloted.isCustom() ? 1000 : piloted.getLivery()));
             }
             case DODGE -> { if (piloted != null) piloted.serverDodge(lockId); }
             case MELEE -> { if (piloted != null) piloted.serverMelee(); }

@@ -15,6 +15,7 @@ public class MechRenderer extends GeoEntityRenderer<MechEntity> {
         super(ctx, new MechModel());
         withScale(TitanUtil.SCALE);
         this.shadowRadius = 10f;
+        addRenderLayer(new MechPaintLayer(this));
         addRenderLayer(new MechDamageLayer(this));
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
@@ -30,6 +31,7 @@ public class MechRenderer extends GeoEntityRenderer<MechEntity> {
     /** Paint scheme chosen at the Paint Console. */
     @Override
     public Color getRenderColor(MechEntity mech, float partialTick, int packedLight) {
+        if (mech.isCustom()) return Color.WHITE;                     // built mechs are repainted by MechPaintLayer
         float[] t = MechEntity.LIVERY_TINT[mech.getLivery()];
         return Color.ofRGBA(t[0], t[1], t[2], 1f);
     }

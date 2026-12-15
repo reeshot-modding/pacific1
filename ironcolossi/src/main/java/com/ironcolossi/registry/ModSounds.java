@@ -60,6 +60,34 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> UI_LOCK = reg("ui_lock");
     public static final RegistryObject<SoundEvent> UI_MASH = reg("ui_mash");
 
+    // v0.12 weapons and world
+    public static final RegistryObject<SoundEvent> RAILGUN_CHARGE = reg("railgun_charge");
+    public static final RegistryObject<SoundEvent> RAILGUN_FIRE = reg("railgun_fire");
+    public static final RegistryObject<SoundEvent> ROTARY_SPIN = reg("rotary_spin");
+    public static final RegistryObject<SoundEvent> ROTARY_FIRE = reg("rotary_fire");
+    public static final RegistryObject<SoundEvent> PILE_DRIVER = reg("pile_driver");
+    public static final RegistryObject<SoundEvent> EMP_CHARGE = reg("emp_charge");
+    public static final RegistryObject<SoundEvent> EMP_BLAST = reg("emp_blast");
+    public static final RegistryObject<SoundEvent> MECH_HYDRAULIC = reg("mech_hydraulic");
+    public static final RegistryObject<SoundEvent> BUILDING_COLLAPSE = reg("building_collapse");
+    public static final RegistryObject<SoundEvent> KAIJU_CHARGE = reg("kaiju_charge");
+    public static final RegistryObject<SoundEvent> KAIJU_QUAKE = reg("kaiju_quake");
+
+    /** v0.12: each kaiju has its own voice: "<kaiju>_roar", "<kaiju>_snarl" and "<kaiju>_pain". */
+    public static final String[] KAIJU_VOICES = {"gravemaw", "cragback", "skyreaver", "tidewrath", "magmaroth", "broodmother"};
+    private static final java.util.Map<String, RegistryObject<SoundEvent>> VOICES = new java.util.HashMap<>();
+    static {
+        for (String k : KAIJU_VOICES)
+            for (String kind : new String[]{"roar", "snarl", "pain"}) VOICES.put(k + "_" + kind, reg(k + "_" + kind));
+    }
+
+    /** A kaiju's own voice, or the shared one. */
+    public static SoundEvent voice(String kaiju, String kind) {
+        RegistryObject<SoundEvent> r = VOICES.get(kaiju + "_" + kind);
+        if (r != null) return r.get();
+        return switch (kind) { case "roar" -> KAIJU_ROAR.get(); case "pain" -> KAIJU_PAIN.get(); default -> KAIJU_SNARL.get(); };
+    }
+
     private static RegistryObject<SoundEvent> reg(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(IronColossi.MODID, name)));
     }

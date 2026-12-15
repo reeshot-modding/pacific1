@@ -280,6 +280,7 @@ public class TitanProjectile extends AbstractHurtingProjectile {
 
     private void blast(Vec3 at, double r, float dmg, LivingEntity owner) {
         DamageSource src = damageSources().mobProjectile(this, owner);
+        if (owner instanceof MechEntity m) dmg *= m.rangedMultiplier();
         for (LivingEntity t : level().getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(r))) {
             if (owner != null && TitanUtil.isFriendly(owner, t)) continue;
             t.hurt(src, dmg);

@@ -558,7 +558,8 @@ def build_real(name, sc, pal, max_texels=2_400_000, max_w=2048, min_density=3.4,
         rgb[Y, X] = col
         glow[Y, X] = gl
         if overlays is not None:
-            ov = overlays(mat, P, N, ao, col, gl, pal)
+            ov = overlays(mat, P, N, ao, col, gl, pal, CI=np.concatenate(b["CI"])) if getattr(overlays, "wants_ci", False) \
+                else overlays(mat, P, N, ao, col, gl, pal)
             if overlay_imgs is None:
                 overlay_imgs = [np.zeros((th, tw, 4), np.uint8) for _ in ov]
             for v, o in zip(overlay_imgs, ov):

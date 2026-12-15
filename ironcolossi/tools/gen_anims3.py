@@ -1,3 +1,4 @@
+import math
 """v0.9 kaiju reactions, added to each kaiju's existing animation file:
 flinch (light hit), stagger (reeling), knockdown (thrown / slammed: falls on its side and climbs back up),
 held (struggling while a mech holds it up, also used while it flies from a throw) and grapple (holding a pinned mech).
@@ -251,6 +252,99 @@ def caught(name, R):
     return {"animation_length": T, "bones": B}
 
 
+def charge(name, R):
+    """Bull rush: head down and pawing for 1.1 s, a pounding run until 3.2 s, then pull up."""
+    B, T = {}, 3.6
+    run = [1.1 + 0.15 * k for k in range(15)]                      # galloping keys up to 3.2 s
+    def ch(base, amp, ph=0.0, wind=None, end=Z):
+        """keyframes: wind-up pose, then base + amp * sin(cycle) while running"""
+        w = wind if wind is not None else base
+        fr = [(0, Z), (0.5, w), (1.1, base)]
+        for k, t in enumerate(run[1:], 1):
+            c = math.sin(k * math.pi / 2 + ph)
+            fr.append((round(t, 3), [base[i] + amp[i] * c for i in range(3)]))
+        fr.append((T, end))
+        return fr
+    put(B, R["core"], "rotation", ch([14, 0, 0], [3, 0, 2], wind=[18, 0, 0]))
+    put(B, R["core"], "position", ch([0, -3, -4], [0, 1.2, 0], wind=[0, -4, 3]))
+    for b in R["spine"]: put(B, b, "rotation", ch([10, 0, 0], [3, 0, 0], wind=[12, 0, 0]))
+    put(B, R["head"], "rotation", ch([22, 0, 0], [4, 0, 0], ph=1.0, wind=[28, 0, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", ch([18, 0, 0], [6, 0, 0], ph=0.5, wind=[30, 0, 0]))
+    for up, lo, sd in R["arms"]:
+        if R.get("wings"):
+            put(B, up, "rotation", ch([-10, 0, 25 * sd], [0, 0, 8 * sd]))
+        else:
+            put(B, up, "rotation", ch([-40, 0, -10 * sd], [35, 0, 0], ph=(0 if sd > 0 else math.pi), wind=[-20, 0, -15 * sd]))
+            put(B, lo, "rotation", ch([-30, 0, 0], [20, 0, 0], ph=(0.6 if sd > 0 else math.pi + 0.6)))
+    for k, (up, lo, sd) in enumerate(R["legs"]):
+        ph = (0 if sd > 0 else math.pi) + k * 1.3
+        put(B, up, "rotation", ch([-12, 0, 0], [32, 0, 0], ph=ph, wind=[-20 if k == 0 else 10, 0, 0]))
+        put(B, lo, "rotation", ch([15, 0, 0], [22, 0, 0], ph=ph + 0.8, wind=[25, 0, 0]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", ch([-8, 0, 0], [0, 10 + 3 * i, 0], ph=i * 0.6, wind=[-14, 8, 0]))
+    return {"animation_length": T, "bones": B}
+
+
+def quake(name, R):
+    """Ground pound: rear up with everything raised, crash down at 1.2 s, hold in the crater, recover."""
+    B, T = {}, 3.1
+    ts = [0, 0.7, 1.05, 1.2, 1.6, 2.4, T]
+    def P(*v): return list(zip(ts, [Z, *v, Z]))
+    put(B, R["core"], "rotation", P([-22, 0, 0], [-28, 0, 0], [20, 0, 0], [16, 0, 0], [8, 0, 0]))
+    put(B, R["core"], "position", P([0, 6, 3], [0, 8, 4], [0, -4, -3], [0, -4, -2], [0, -1, 0]))
+    for b in R["spine"]: put(B, b, "rotation", P([-14, 0, 0], [-18, 0, 0], [16, 0, 0], [12, 0, 0], [5, 0, 0]))
+    put(B, R["head"], "rotation", P([-30, 0, 0], [-36, 0, 0], [18, 0, 0], [10, 0, 0], [0, 0, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", P([40, 0, 0], [45, 0, 0], [20, 0, 0], [30, 0, 0], [10, 0, 0]))
+    for m in R.get("mandibles", []):
+        s_ = 1 if "left" in m else -1
+        put(B, m, "rotation", P([0, 30 * s_, 0], [0, 34 * s_, 0], [0, -8 * s_, 0], [0, -6 * s_, 0], [0, 0, 0]))
+    for up, lo, sd in R["arms"]:
+        if R.get("wings"):
+            put(B, up, "rotation", P([0, 0, 70 * sd], [0, 0, 80 * sd], [0, 0, -30 * sd], [0, 0, -20 * sd], [0, 0, 0]))
+        else:
+            put(B, up, "rotation", P([-150, 0, 20 * sd], [-165, 0, 15 * sd], [-40, 0, 5 * sd], [-45, 0, 8 * sd], [-15, 0, 0]))
+            put(B, lo, "rotation", P([-40, 0, 0], [-30, 0, 0], [-15, 0, 0], [-20, 0, 0], [-10, 0, 0]))
+    for k, (up, lo, sd) in enumerate(R["legs"]):
+        if k == 0:
+            put(B, up, "rotation", P([-30, 0, 0], [-38, 0, 0], [10, 0, 0], [8, 0, 0], [0, 0, 0]))
+            put(B, lo, "rotation", P([25, 0, 0], [30, 0, 0], [10, 0, 0], [8, 0, 0], [0, 0, 0]))
+        else:
+            put(B, up, "rotation", P([10, 0, 0], [14, 0, 0], [-10, 0, 0], [-8, 0, 0], [0, 0, 0]))
+            put(B, lo, "rotation", P([-10, 0, 0], [-12, 0, 0], [20, 0, 0], [16, 0, 0], [0, 0, 0]))
+    for i, t in enumerate(R["tail"]): put(B, t, "rotation", P([12, 0, 0], [16, 0, 0], [-14, 0, 0], [-8, 0, 0], [0, 0, 0]))
+    return {"animation_length": T, "bones": B}
+
+
+def frenzy(name, R):
+    """Enraged flurry: left claw at 0.6 s, right claw at 1.3 s, a lunging bite at 2.0 s."""
+    B, T = {}, 2.7
+    ts = [0, 0.4, 0.6, 0.9, 1.1, 1.3, 1.6, 1.8, 2.0, 2.3, T]
+    def P(*v): return list(zip(ts, [Z, *v, Z]))
+    put(B, R["core"], "rotation", P([-6, 14, 0], [10, -14, 0], [0, -10, 0], [-6, -14, 0], [10, 14, 0], [0, 6, 0], [-10, 0, 0], [18, 0, 0], [10, 0, 0]))
+    put(B, R["core"], "position", P([0, 0, 2], [0, -1, -4], [0, 0, 0], [0, 0, 2], [0, -1, -4], [0, 0, 0], [0, 1, 3], [0, -2, -8], [0, -1, -4]))
+    for b in R["spine"]: put(B, b, "rotation", P([-4, 10, 0], [8, -10, 0], [0, -6, 0], [-4, -10, 0], [8, 10, 0], [0, 4, 0], [-8, 0, 0], [14, 0, 0], [8, 0, 0]))
+    put(B, R["head"], "rotation", P([-8, 10, 0], [6, -16, 0], [0, -8, 0], [-8, -10, 0], [6, 16, 0], [0, 6, 0], [-25, 0, 0], [18, 0, 0], [10, 0, 0]))
+    for j in R["jaw"]: put(B, j, "rotation", P([20, 0, 0], [30, 0, 0], [10, 0, 0], [20, 0, 0], [30, 0, 0], [10, 0, 0], [50, 0, 0], [5, 0, 0], [10, 0, 0]))
+    for up, lo, sd in R["arms"]:
+        first = sd > 0
+        if R.get("wings"):
+            a = [0, 0, 50 * sd]; b = [-30, 0, -30 * sd]; r = [0, 0, 10 * sd]
+            seq = [a, b, r, r, r, r, r, r, r] if first else [r, r, r, a, b, r, r, r, r]
+            put(B, up, "rotation", P(*seq))
+        else:
+            wind, swipe, rest = [40, 0, -60 * sd], [-100, 0, 30 * sd], [-30, 0, -5 * sd]
+            seq = [wind, swipe, rest, rest, rest, rest, [-50, 0, -10 * sd], [-70, 0, 0], rest] if first else \
+                  [rest, rest, rest, wind, swipe, rest, [-50, 0, -10 * sd], [-70, 0, 0], rest]
+            put(B, up, "rotation", P(*seq))
+            put(B, lo, "rotation", P(*([[-50, 0, 0], [-5, 0, 0]] + [[-25, 0, 0]] * 7 if first else
+                                        [[-25, 0, 0]] * 3 + [[-50, 0, 0], [-5, 0, 0]] + [[-25, 0, 0]] * 4)))
+    for up, lo, sd in R["legs"][:2]:
+        put(B, up, "rotation", P(*([[-6, 0, 0]] * 7 + [[-20, 0, 0], [-10, 0, 0]])))
+        put(B, lo, "rotation", P(*([[8, 0, 0]] * 7 + [[22, 0, 0], [12, 0, 0]])))
+    for i, t in enumerate(R["tail"]):
+        put(B, t, "rotation", P(*[[0, (14 + 4 * i) * (1 if k % 2 == 0 else -1), 0] for k in range(9)]))
+    return {"animation_length": T, "bones": B}
+
+
 def to_json(a, have):
     out = {"animation_length": a["animation_length"], "bones": {}}
     if a.get("loop"): out["loop"] = True
@@ -290,6 +384,9 @@ def add_reactions(name):
     A[f"animation.{name}.grapple"] = to_json(grapple(name, R), have)
     A[f"animation.{name}.seize"] = to_json(seize(name, R), have)
     A[f"animation.{name}.seize_rip"] = to_json(seize_rip(name, R), have)
+    A[f"animation.{name}.charge"] = to_json(charge(name, R), have)
+    A[f"animation.{name}.quake"] = to_json(quake(name, R), have)
+    A[f"animation.{name}.frenzy"] = to_json(frenzy(name, R), have)
     A[f"animation.{name}.caught"] = to_json(caught(name, R), have)
     json.dump(an, open(path, "w"))
 

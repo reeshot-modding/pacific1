@@ -107,6 +107,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     public static final int PARRY_WINDOW = 7, PERFECT_WINDOW = 9, COUNTER_TICKS = 100, GRAB_COOLDOWN = 160;
     /** v0.10: the parts of a custom mech (MechParts.pack), and arms torn off by kaiju (bit 0 left, bit 1 right). */
     private static final EntityDataAccessor<Integer> PARTS = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
+    /** v0.12: back module + paint scheme (see MechParts). */
+    private static final EntityDataAccessor<Integer> EXTRA = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> LOST = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
     /** Clinch punches landed on the held kaiju (the finisher prompt appears after a few). */
     private static final EntityDataAccessor<Integer> CLINCH_HITS = SynchedEntityData.defineId(MechEntity.class, EntityDataSerializers.INT);
@@ -184,6 +186,16 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     // ------------------------------------------------------------------ v0.10 custom parts and lost arms
     public boolean isCustom() { return MechParts.CUSTOM_ID.equals(spec.id()); }
     public int getBuild() { return entityData.get(PARTS); }
+    public int getExtra() { return entityData.get(EXTRA); }
+    /** Repaint (server): keeps the back module. */
+    public void setPaintScheme(int extraWithPaint) {
+        entityData.set(EXTRA, (getExtra() & 255) | (extraWithPaint & ~255));
+    }
+
+    public void setParts(int packed, int extra, String name) {
+        entityData.set(EXTRA, extra);
+        setParts(packed, name);
+    }
 
     /** Fit a build (server): new spec, new hull size, full repair. */
     public void setParts(int packed, String name) {
@@ -197,17 +209,21 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
     }
 
     private void refreshSpec() {
-        if (isCustom()) spec = MechParts.spec(getBuild(), getCustomName() != null ? getCustomName().getString() : null);
+        if (isCustom()) spec = MechParts.spec(getBuild(), getExtra(), getCustomName() != null ? getCustomName().getString() : null);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (PARTS.equals(key)) refreshSpec();
+        if (PARTS.equals(key) || EXTRA.equals(key)) refreshSpec();
     }
 
     /** Station preview (client-side dummy): show a build without any server round trip. */
     public void previewParts(int packed) { if (getBuild() != packed) entityData.set(PARTS, packed); }
+    public void previewParts(int packed, int extra) {
+        if (getExtra() != extra) entityData.set(EXTRA, extra);
+        previewParts(packed);
+    }
 
     public float meleeMultiplier() { return isCustom() ? MechParts.melee(getBuild()) : 1f; }
 
@@ -298,6 +314,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.define(COUNTER, 0);
         entityData.define(STRAIN, 0);
         entityData.define(PARTS, 0);
+        entityData.define(EXTRA, MechParts.defaultExtra());
         entityData.define(LOST, 0);
         entityData.define(CLINCH_HITS, 0);
         entityData.define(SEIZED, 0);
@@ -497,7 +514,8 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
                 int slot = random.nextInt(SLOTS);
                 WeaponType w = getWeapon(slot);
                 boolean ranged = w.impulse == WeaponType.Impulse.NONE && w != WeaponType.HAMMER_FIST && w != WeaponType.QUAKE_STOMP
-                        && w != WeaponType.SEISMIC_SLAM && w != WeaponType.ARC_BLADE && w != WeaponType.TWIN_BLADES;
+                        && w != WeaponType.SEISMIC_SLAM && w != WeaponType.ARC_BLADE && w != WeaponType.TWIN_BLADES
+                        && w != WeaponType.PILE_DRIVER && w != WeaponType.EMP_PULSE && w != WeaponType.FORTIFY;
                 if (getCooldown(slot) == 0 && (ranged ? dist > strike + 4 : inStrike)) { tryFire(slot, null); break; }
             }
         }
@@ -585,7 +603,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         TitanUtil.particles(sl, ParticleTypes.CRIT, c, 30, 4, 4, 4, 0.7);
         TitanUtil.particles(sl, ParticleTypes.EXPLOSION, c, 1, 1, 1, 1, 0);
         sl.playSound(null, c.x, c.y, c.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 6f, 0.85f + random.nextFloat() * 0.3f);
-        if (random.nextInt(3) == 0) k.playAt(ModSounds.KAIJU_PAIN.get(), 6f, 1f);
+        if (random.nextInt(3) == 0) k.playAt(ModSounds.voice(k.kaijuId(), "pain"), 6f, 1f);
         ModNetwork.shake(sl, c, 0.5f, 90);
         fx(FightPacket.COMBO, 1, 1, 0);
     }
@@ -856,7 +874,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         k.yBodyRot = k.yHeadRot = getYRot() + 180f;
         if (holdTicks % 12 == 0) {
             TitanUtil.particles(sl, ParticleTypes.CRIT, p.add(0, 20, 0), 20, 6, 10, 6, 0.4);
-            if (random.nextInt(2) == 0) k.playAt(ModSounds.KAIJU_SNARL.get(), 7f, 0.8f + random.nextFloat() * 0.2f);
+            if (random.nextInt(2) == 0) k.playAt(ModSounds.voice(k.kaijuId(), "snarl"), 7f, 0.95f + random.nextFloat() * 0.1f);
             ModNetwork.shake(sl, p, 0.4f, 80);
         }
         if (holdAction > 0) { tickHoldAction(sl, k); return; }
@@ -1166,10 +1184,14 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         entityData.set(ACTIVE, slot);
         weaponTick = 0;
         hitThisMove.clear();
-        setCooldown(slot, w.cooldown);
+        setCooldown(slot, Math.round(w.cooldown * (isCustom() ? MechParts.cooldown(getExtra()) : 1f)));
         triggerAnim("attack", w.anim);
         switch (w) {
             case PLASMA_LANCE, LANCE_BURST -> playAt(ModSounds.PLASMA_CHARGE.get(), spec.shoulderY(), 5f, w == WeaponType.LANCE_BURST ? 1.3f : 1.0f);
+            case RAILGUN -> playAt(ModSounds.RAILGUN_CHARGE.get(), spec.shoulderY(), 6f, 1.0f);
+            case ROTARY_CANNON -> playAt(ModSounds.ROTARY_SPIN.get(), spec.shoulderY(), 5f, 1.0f);
+            case EMP_PULSE -> playAt(ModSounds.EMP_CHARGE.get(), 50, 6f, 1.0f);
+            case CLUSTER_SALVO -> playAt(ModSounds.MECH_SERVO.get(), spec.podY(), 4f, 1.4f);
             case ARC_BLADE, TWIN_BLADES -> { entityData.set(BLADE_OUT, true); playAt(ModSounds.BLADE_SWING.get(), 40, 5f, 0.8f); }
             case HORNET_MISSILES, FLAK_BARRAGE -> playAt(ModSounds.MECH_SERVO.get(), spec.podY(), 4f, 1.2f);
             case JET_DASH, SKY_LEAP -> playAt(ModSounds.MECH_BOOST_START.get(), 40, 7f, 0.9f);
@@ -1214,6 +1236,17 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             case FLAMETHROWER -> { if (t >= 8 && t <= 44 && t % 2 == 0) flame(sl, t); }
             case MAGMA_MORTAR -> { if (t == 16 || t == 20 || t == 24) mortar(sl); }
             case INFERNO_BURST -> { if (t == 16) inferno(sl); }
+            case RAILGUN -> { if (t == 20) railgun(sl); }
+            case ROTARY_CANNON -> {
+                if (t >= 8 && t <= 40) {
+                    int side = t % 2 == 0 ? 1 : -1;
+                    Vec3 from = TitanUtil.local(this, side * spec.armX(), spec.shoulderY() - 6, -(spec.reach() + 2));
+                    shoot(TitanProjectile.Kind.FLAK, from, 6.5, 0.025, ModSounds.ROTARY_FIRE.get(), 0.9f + random.nextFloat() * 0.2f);
+                }
+            }
+            case PILE_DRIVER -> { if (t == 9) pileDriver(sl); }
+            case EMP_PULSE -> { if (t == 14) emp(sl); }
+            case CLUSTER_SALVO -> { if (t >= 10 && t <= 34 && t % 2 == 0) cluster(sl, pilot); }
         }
         if (done) {
             entityData.set(ACTIVE, -1);
@@ -1253,6 +1286,79 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         sl.playSound(null, from.x, from.y, from.z, sound, SoundSource.NEUTRAL, kind == TitanProjectile.Kind.PLASMA ? 7f : 4f, pitch);
         if (kind == TitanProjectile.Kind.PLASMA) ModNetwork.shake(sl, from, 0.5f, 60);
     }
+
+    /** Railgun: a hitscan slug that punches straight through everything on its line. */
+    private void railgun(ServerLevel sl) {
+        Vec3 from = muzzle();
+        Vec3 dir = aimPoint().subtract(from).normalize();
+        double len = 260;
+        Vec3 to = from.add(dir.scale(len));
+        java.util.Set<LivingEntity> hit = new java.util.HashSet<>();
+        for (double d = 0; d < len; d += 4) {
+            Vec3 p = from.add(dir.scale(d));
+            for (LivingEntity e : sl.getEntitiesOfClass(LivingEntity.class, new AABB(p, p).inflate(3.5),
+                    e -> e != this && !hasPassenger(e) && !TitanUtil.isFriendly(this, e)))
+                if (hit.add(e)) e.hurt(damageSources().mobAttack(this), dmg(170) * rangedMultiplier());
+            if (d % 8 == 0) TitanUtil.particles(sl, ParticleTypes.END_ROD, p, 3, 0.3, 0.3, 0.3, 0.02);
+            if (d % 16 == 0) TitanUtil.particles(sl, ParticleTypes.ELECTRIC_SPARK, p, 6, 0.6, 0.6, 0.6, 0.2);
+        }
+        for (LivingEntity e : hit) if (e instanceof KaijuEntity k) k.flinch();
+        com.ironcolossi.world.Destruction.crater(sl, to, 3.0, this, 0.4f, false, false);
+        sl.playSound(null, from.x, from.y, from.z, ModSounds.RAILGUN_FIRE.get(), SoundSource.NEUTRAL, 9f, 1.0f);
+        TitanUtil.particles(sl, ParticleTypes.FLASH, from, 1, 0, 0, 0, 0);
+        ModNetwork.shake(sl, from, 1.0f, 90);
+        setDeltaMovement(getDeltaMovement().add(getLookAngle().scale(-0.6)));          // recoil
+    }
+
+    /** Pile driver: a punch that fires the forearm spike into the target for a heavy hit and a stagger. */
+    private void pileDriver(ServerLevel sl) {
+        Vec3 fist = TitanUtil.local(this, spec.armX(), spec.shoulderY() - 8, -spec.reach());
+        AABB box = TitanUtil.boxAt(TitanUtil.local(this, spec.armX() * 0.6, spec.shoulderY() - 12, -(spec.reach() - 8)), 14, 30, 18);
+        TitanUtil.hurtArea(this, box, dmg(150) * meleeMultiplier(), 4.0, 0.5);
+        for (KaijuEntity k : sl.getEntitiesOfClass(KaijuEntity.class, box)) k.stagger(40);
+        TitanUtil.particles(sl, ParticleTypes.EXPLOSION_EMITTER, fist, 2, 1, 1, 1, 0);
+        TitanUtil.particles(sl, ParticleTypes.CRIT, fist, 120, 3, 3, 3, 1.0);
+        sl.playSound(null, fist.x, fist.y, fist.z, ModSounds.PILE_DRIVER.get(), SoundSource.NEUTRAL, 9f, 1.0f);
+        sl.playSound(null, fist.x, fist.y, fist.z, ModSounds.MECH_IMPACT.get(), SoundSource.NEUTRAL, 7f, 0.7f);
+        ModNetwork.shake(sl, fist, 1.2f, 120);
+    }
+
+    /** EMP pulse: an expanding shock ring that interrupts and stuns every kaiju close by. */
+    private void emp(ServerLevel sl) {
+        Vec3 c = position().add(0, 40, 0);
+        for (KaijuEntity k : sl.getEntitiesOfClass(KaijuEntity.class, getBoundingBox().inflate(70, 50, 70))) {
+            k.stagger(70);
+            k.hurt(damageSources().mobAttack(this), dmg(30));
+        }
+        for (int i = 0; i < 90; i++) {
+            double a = i / 90.0 * Math.PI * 2;
+            for (ServerPlayer pl : sl.players())
+                if (pl.distanceToSqr(c) < 400 * 400)
+                    sl.sendParticles(pl, ParticleTypes.ELECTRIC_SPARK, true, getX() + Math.cos(a) * 6, getY() + 30, getZ() + Math.sin(a) * 6,
+                            0, Math.cos(a) * 3, 0, Math.sin(a) * 3, 1.0);
+        }
+        TitanUtil.particles(sl, ParticleTypes.FLASH, c, 3, 4, 4, 4, 0);
+        sl.playSound(null, c.x, c.y, c.z, ModSounds.EMP_BLAST.get(), SoundSource.NEUTRAL, 10f, 1.0f);
+        ModNetwork.shake(sl, c, 0.7f, 120);
+    }
+
+    /** Cluster salvo: micro-missiles from the shoulder pods that spread out over the target. */
+    private void cluster(ServerLevel sl, Player pilot) {
+        Entity homing = missileTarget(pilot);
+        Vec3 target = aimPoint();
+        for (int side : new int[]{-1, 1}) {
+            Vec3 pod = TitanUtil.local(this, side * spec.podX(), spec.podY() + 2, spec.podZ() + 2);
+            Vec3 launch = new Vec3(random.nextGaussian() * 0.5, 1.0 + random.nextFloat() * 0.4, random.nextGaussian() * 0.5);
+            Vec3 scatter = target.add(random.nextGaussian() * 9, random.nextGaussian() * 6, random.nextGaussian() * 9);
+            TitanProjectile.shoot(this, TitanProjectile.Kind.MISSILE, pod, launch).homeOn(random.nextBoolean() ? homing : null, scatter);
+        }
+        playAt(ModSounds.MISSILE_LAUNCH.get(), spec.podY(), 5f, 1.3f + random.nextFloat() * 0.2f);
+    }
+
+    /** Lock-on range in blocks (custom builds: head sensors and radar). */
+    public double lockRange() { return isCustom() ? 330 * MechParts.sensors(getBuild(), getExtra()) : 450; }
+
+    public float rangedMultiplier() { return isCustom() ? MechParts.ranged(getExtra()) : 1f; }
 
     private void punch(ServerLevel sl) {
         Vec3 fist = TitanUtil.local(this, spec.armX(), spec.shoulderY(), -spec.reach());
@@ -1434,7 +1540,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
             if (tickCount % 100 == 0) com.ironcolossi.world.MechDirectory.get(((ServerLevel) level()).getServer()).update(this);
             lastX = getX(); lastZ = getZ();
             if (getDodgeTime() > 0) entityData.set(DODGE_TIME, getDodgeTime() - 1);
-            if (getDodges() < MAX_DODGES && ++dodgeRecharge >= DODGE_RECHARGE) {
+            if (getDodges() < MAX_DODGES && ++dodgeRecharge >= (isCustom() ? MechParts.dodgeRecharge(getExtra()) : DODGE_RECHARGE)) {
                 dodgeRecharge = 0;
                 entityData.set(DODGES, getDodges() + 1);
             }
@@ -1533,6 +1639,9 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         boolean mech = e instanceof MechEntity;
         l.playLocalSound(foot.x, foot.y, foot.z, mech ? ModSounds.MECH_STEP.get() : ModSounds.KAIJU_STEP.get(), mech ? SoundSource.NEUTRAL : SoundSource.HOSTILE,
                 6f * Math.max(0.6f, shake), 0.85f + l.getRandom().nextFloat() * 0.25f, false);
+        if (mech && l.getRandom().nextInt(3) == 0)                                // knee and ankle hydraulics venting
+            l.playLocalSound(foot.x, foot.y + 18, foot.z, ModSounds.MECH_HYDRAULIC.get(), SoundSource.NEUTRAL, 2.5f,
+                    0.85f + l.getRandom().nextFloat() * 0.3f, false);
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientShake.addFrom(e, foot, shake, 110));
     }
 
@@ -1646,6 +1755,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         tag.putIntArray("Loadout", lo);
         tag.putInt("DamageStage", lastStage);
         tag.putInt("Parts", getBuild());
+        tag.putInt("Extra", getExtra());
         tag.putInt("LostArms", getLost());
         saveNpc(tag);
     }
@@ -1657,6 +1767,7 @@ public class MechEntity extends PathfinderMob implements GeoEntity, PlayerRideab
         int[] lo = tag.getIntArray("Loadout");
         if (lo.length == SLOTS) for (int i = 0; i < SLOTS; i++) entityData.set(LOADOUT[i], lo[i]);
         lastStage = tag.contains("DamageStage") ? tag.getInt("DamageStage") : -1;
+        if (tag.contains("Extra")) entityData.set(EXTRA, tag.getInt("Extra"));
         if (isCustom() && tag.contains("Parts")) { entityData.set(PARTS, tag.getInt("Parts")); refreshSpec(); }
         entityData.set(LOST, tag.getInt("LostArms"));
         loadNpc(tag);

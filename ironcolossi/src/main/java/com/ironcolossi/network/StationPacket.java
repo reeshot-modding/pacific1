@@ -21,19 +21,19 @@ import java.util.function.Supplier;
 /** Client -> server: assemble a build at a Mech Assembly Station (materials are taken, a Custom Mech Core is given). */
 public class StationPacket {
     private final BlockPos pos;
-    private final int parts;
+    private final int parts, extra;
     private final String name;
 
-    public StationPacket(BlockPos pos, int parts, String name) { this.pos = pos; this.parts = parts; this.name = name; }
+    public StationPacket(BlockPos pos, int parts, int extra, String name) { this.pos = pos; this.parts = parts; this.extra = extra; this.name = name; }
 
-    public StationPacket(FriendlyByteBuf buf) { pos = buf.readBlockPos(); parts = buf.readInt(); name = buf.readUtf(32); }
+    public StationPacket(FriendlyByteBuf buf) { pos = buf.readBlockPos(); parts = buf.readInt(); extra = buf.readInt(); name = buf.readUtf(32); }
 
-    public void encode(FriendlyByteBuf buf) { buf.writeBlockPos(pos); buf.writeInt(parts); buf.writeUtf(name == null ? "" : name, 32); }
+    public void encode(FriendlyByteBuf buf) { buf.writeBlockPos(pos); buf.writeInt(parts); buf.writeInt(extra); buf.writeUtf(name == null ? "" : name, 32); }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ServerPlayer p = ctx.get().getSender();
         if (p == null || p.distanceToSqr(pos.getCenter()) > 64 || !p.level().getBlockState(pos).is(ModBlocks.MECH_STATION.get())) return;
-        int[] cost = MechParts.cost(parts);
+        int[] cost = MechParts.cost(parts, extra);
         Item[] items = {ModItems.TITAN_ALLOY.get(), Items.IRON_INGOT, ModItems.REACTOR_CORE.get()};
         if (!p.getAbilities().instabuild) {
             for (int i = 0; i < 3; i++) {
@@ -45,7 +45,7 @@ public class StationPacket {
             }
             for (int i = 0; i < 3; i++) take(p, items[i], cost[i]);
         }
-        ItemStack core = CustomCoreItem.make(ModItems.CUSTOM_CORE.get(), parts, name);
+        ItemStack core = CustomCoreItem.make(ModItems.CUSTOM_CORE.get(), parts, extra, name);
         if (!p.getInventory().add(core)) p.drop(core, false);
         p.level().playSound(null, pos, ModSounds.MECH_POWER_UP.get(), SoundSource.BLOCKS, 1.5f, 1.1f);
         p.displayClientMessage(Component.translatable("message.ironcolossi.station_built").withStyle(ChatFormatting.AQUA), true);

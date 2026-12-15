@@ -23,7 +23,11 @@ public class LoadoutScreen extends Screen {
         this.livery = livery;
     }
 
+    private boolean custom() { return livery >= 1000; }
+
     private Component paintLabel() {
+        if (custom()) return Component.literal("Paint scheme: " + (livery == 1000 ? "unchanged"
+                : com.ironcolossi.entity.MechParts.SCHEME_NAMES[livery - 1001]));
         return Component.translatable("screen.ironcolossi.paint", com.ironcolossi.entity.MechEntity.LIVERIES[Math.floorMod(livery, com.ironcolossi.entity.MechEntity.LIVERIES.length)]);
     }
 
@@ -39,7 +43,8 @@ public class LoadoutScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(">"), b -> shift(slot, 1)).bounds(cx + 90, y, 20, 20).build());
         }
         paint = addRenderableWidget(Button.builder(paintLabel(), b -> {
-            livery = Math.floorMod(livery + 1, com.ironcolossi.entity.MechEntity.LIVERIES.length);
+            if (custom()) livery = 1001 + Math.floorMod(livery - 1000, com.ironcolossi.entity.MechParts.SCHEMES.length);
+            else livery = Math.floorMod(livery + 1, com.ironcolossi.entity.MechEntity.LIVERIES.length);
             paint.setMessage(paintLabel());
         }).bounds(cx - 110, top + 146, 220, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("screen.ironcolossi.apply"), b -> {

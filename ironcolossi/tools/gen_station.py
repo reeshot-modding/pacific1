@@ -256,17 +256,10 @@ def gui():
     for (bx, by, sx, sy) in ((x0 + 3, y0 + 3, 1, 1), (x1 - 4, y0 + 3, -1, 1), (x0 + 3, y1 - 4, 1, -1), (x1 - 4, y1 - 4, -1, -1)):
         for i in range(8):
             c.px(bx + sx * i, by, "#5dffcf", 200); c.px(bx, by + sy * i, "#5dffcf", 200)
-    # right column: 4 part rows
-    for i in range(4):
-        y = 24 + i * 25
-        c.bevel(178, y, 374, y + 22, "#232a31", "#3a444e", "#11151a")
-        c.bevel(180, y + 2, 198, y + 20, "#0d1114", "#090b0d", "#46515c", inset=True)    # icon socket
-        c.bevel(214, y + 2, 344, y + 20, "#08100f", "#050808", "#3e4a54", inset=True)    # name LCD
-        for yy in range(y + 3, y + 19, 2):
-            c.rect(215, yy, 343, yy + 1, "#0d1817")
-        c.rect(178, y, 180, y + 22, "#5dffcf", 90)
-    # description LCD
-    c.bevel(178, 127, 374, 140, "#08100f", "#050808", "#3e4a54", inset=True)
+    # right column: a recessed bay; the part rows / paint swatches are drawn over it by the game (two tabs)
+    c.bevel(178, 22, 374, 160, "#141a1f", "#0b0e11", "#323b44", inset=True)
+    for yy in range(24, 158, 3):
+        c.rect(180, yy, 372, yy + 1, "#171e24")
     # name recess
     c.bevel(178, 161, 374, 178, "#0c1012", "#07090a", "#3e4a54", inset=True)
     # stats block
@@ -324,6 +317,17 @@ def icons(c, ox, oy):
     c.rect(x + 2, oy + 2, x + 7, oy + 6, D); c.rect(x + 4, oy + 6, x + 8, oy + 9, G)
     c.rect(x + 6, oy + 8, x + 11, oy + 12, G); c.rect(x + 9, oy + 10, x + 14, oy + 15, D)
     c.rect(x + 10, oy + 11, x + 13, oy + 14, G); c.px(x + 7, oy + 9, A)
+    # back module: a thruster pack
+    x = ox + 64
+    c.rect(x + 3, oy + 2, x + 13, oy + 11, D); c.rect(x + 4, oy + 3, x + 12, oy + 10, G)
+    c.rect(x + 4, oy + 11, x + 7, oy + 14, D); c.rect(x + 9, oy + 11, x + 12, oy + 14, D)
+    c.rect(x + 5, oy + 14, x + 6, oy + 16, A); c.rect(x + 10, oy + 14, x + 11, oy + 16, A)
+    c.rect(x + 1, oy + 4, x + 3, oy + 8, D); c.rect(x + 13, oy + 4, x + 15, oy + 8, D)
+    # paint: a spray can
+    x = ox + 80
+    c.rect(x + 5, oy + 4, x + 11, oy + 15, G); c.rect(x + 5, oy + 7, x + 11, oy + 10, A)
+    c.rect(x + 6, oy + 2, x + 10, oy + 4, D); c.rect(x + 7, oy + 1, x + 9, oy + 2, "#ffffff")
+    c.px(x + 12, oy + 1, G, 160); c.px(x + 13, oy + 3, G, 120); c.px(x + 12, oy + 4, G, 90)
     # legs
     x = ox + 48
     c.rect(x + 4, oy + 2, x + 12, oy + 4, D)

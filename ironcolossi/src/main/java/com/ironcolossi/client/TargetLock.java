@@ -48,7 +48,7 @@ public final class TargetLock {
     }
 
     private static List<KaijuEntity> candidates(Minecraft mc, MechEntity mech) {
-        return mc.level.getEntitiesOfClass(KaijuEntity.class, mech.getBoundingBox().inflate(450),
+        return mc.level.getEntitiesOfClass(KaijuEntity.class, mech.getBoundingBox().inflate(mech.lockRange()),
                 k -> k.isAlive() && !k.isDeadOrDying() && k.getEmerging() <= 0);
     }
 
