@@ -98,6 +98,7 @@ public final class FightFx {
             case FightPacket.HIT -> {
                 hitTime = t;
                 hitStrength = Mth.clamp(p.b / 80f, 0.3f, 1.4f);
+                CinematicLook.kick(hitStrength * 0.8f);
                 if (mech != null) ClientShake.addFrom(null, mech.position(), hitStrength, 60);
                 if (prompt != null && prompt.answered() == 0 && Math.abs(prompt.impact() - t) < 6) prompt = null;
             }

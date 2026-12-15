@@ -186,5 +186,9 @@
   "subtitles.ironcolossi.voltspine_roar": "Voltspine roars",
   "subtitles.ironcolossi.voltspine_snarl": "Voltspine snarls",
   "subtitles.ironcolossi.voltspine_pain": "Voltspine shrieks in pain",
-  "key.ironcolossi.cinema": "Cinematic camera"
+  "key.ironcolossi.cinema": "Cinematic camera",
+  "subtitles.ironcolossi.cine_braam": "Cinematic hit",
+  "subtitles.ironcolossi.cine_whoosh": "Whoosh",
+  "subtitles.ironcolossi.cine_riser": "Rising tension",
+  "subtitles.ironcolossi.mech_boot": "Mech systems boot up"
 }

@@ -26,7 +26,7 @@ public class Config {
     public static final ForgeConfigSpec.IntValue NPC_SKILL;
     public static final ForgeConfigSpec.BooleanValue HANGAR_NPC_PILOTS;
     public static final ForgeConfigSpec.BooleanValue CITY_ATTACKS;
-    public static final ForgeConfigSpec.BooleanValue CUTSCENES;
+    public static final ForgeConfigSpec.BooleanValue CUTSCENES, CINEMATIC_LOOK, KAIJU_STORMS;
     public static final ForgeConfigSpec.DoubleValue CITY_ATTACK_CHANCE;
     public static final ForgeConfigSpec.IntValue CITY_ATTACK_COOLDOWN;
     public static final ForgeConfigSpec.IntValue CITY_DEFENDERS;
@@ -79,6 +79,9 @@ public class Config {
         b.push("cinematics");
         CUTSCENES = b.comment("Play short cutscenes at big moments (kaiju arrivals, finishers, kaiju going down, mech drops, city alerts). Jump skips one.")
                 .define("cutscenes", true);
+        CINEMATIC_LOOK = b.comment("Film look: colour grade, bloom, grain, vignette and impact aberration while piloting / near kaiju, and darker, foggier air around kaiju.")
+                .define("cinematicLook", true);
+        KAIJU_STORMS = b.comment("Kaiju events roll in with a storm.").define("kaijuStorms", true);
         b.pop();
         b.push("destruction");
         DEBRIS = b.comment("Destroyed blocks fly off as tumbling debris (some settle as rubble).").define("debris", true);

@@ -328,7 +328,72 @@ def finisher_crunch(seed):
     return finish(reverb(sat(crunch + squelch + thump, 2.0) + groan * 0.4, 3.0, 0.32, rng))
 
 
+def cine_braam(seed):
+    """The trailer hit: a massive low brass-like blast with a sub drop and a metallic tail."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 4.5)
+    t = _t(n)
+    f = 43.65
+    shape = curve(n, [(0, 0), (0.015, 1), (0.25, 0.75), (1, 0)])
+    brass = np.zeros(n)
+    for k, a in ((1, 1.0), (2, 0.7), (3, 0.55), (4, 0.4), (5, 0.3), (6, 0.22), (8, 0.15)):
+        brass += osc(f * k * (1 + 0.002 * rng.standard_normal()) + 0.4 * np.sin(2 * np.pi * 5 * t * k / 8), "saw") * a
+    brass = band(brass, 30, 2400) * shape
+    octave = band(osc(f * 2, "saw") + osc(f * 3.01, "saw") * 0.6, 60, 1600) * shape * 0.5
+    sub = osc(f * np.exp(-t * 0.25)) * env(n, 0.005, 2.2) * 1.3
+    hit = band(rng.normal(size=n), 40, 3000) * env(n, 0.001, 0.12) * 0.8
+    metal = partials(n, [311, 467, 733, 1103], [1.2, 1.0, 0.8, 0.6], [0.3, 0.25, 0.2, 0.15], rng, 1.8) * 0.25
+    return finish(reverb(sat(brass + octave + sub + hit, 2.4) + metal, 4.0, 0.35, rng))
+
+
+def cine_whoosh(seed):
+    rng = np.random.default_rng(seed)
+    n = int(SR * 1.0)
+    t = _t(n)
+    shape = curve(n, [(0, 0), (0.45, 1), (0.55, 0.9), (1, 0)])
+    sweep = np.zeros(n)
+    x = rng.normal(size=n)
+    lo = band(x, 200, 900); mid = band(x, 900, 3000); hi = band(x, 3000, 9000)
+    pos = curve(n, [(0, 0), (0.5, 1), (1, 0)])
+    sweep = lo * (1 - pos) + mid * 0.8 + hi * pos * 0.9
+    return finish(reverb(sweep * shape, 1.2, 0.25, rng), 0.7)
+
+
+def cine_riser(seed):
+    rng = np.random.default_rng(seed)
+    n = int(SR * 1.4)
+    t = _t(n)
+    f = curve(n, [(0, 120), (1, 900)])
+    tone = osc(f, "saw") * 0.4 + osc(f * 1.5, "saw") * 0.25
+    noise_ = band(rng.normal(size=n), 1500, 9000) * curve(n, [(0, 0), (1, 1)]) * 0.5
+    shape = curve(n, [(0, 0), (0.9, 1), (1, 0)])
+    return finish(reverb(band(tone, 80, 6000) * shape + noise_ * shape, 1.6, 0.3, rng), 0.75)
+
+
+def mech_boot(seed):
+    """Climbing in: relays clunk, the reactor spins up through a rising hum, screens chirp on."""
+    rng = np.random.default_rng(seed)
+    n = int(SR * 3.2)
+    t = _t(n)
+    relays = np.zeros(n)
+    for k, at in enumerate((0.05, 0.25, 0.4, 0.9, 1.5)):
+        i = int(at * SR); L = n - i; tt = np.arange(L) / SR
+        relays[i:] += band(rng.normal(size=L), 300, 4000) * np.exp(-tt / 0.02) * (1.2 - k * 0.1)
+    f = curve(n, [(0, 30), (0.5, 90), (1, 120)])
+    hum = (osc(f, "saw") * 0.5 + osc(f * 2.0, "sine") * 0.3 + osc(f * 3.0, "sine") * 0.15) * curve(n, [(0, 0), (0.2, 0.3), (0.6, 1), (1, 0.6)])
+    whine = osc(curve(n, [(0, 400), (0.7, 2600), (1, 2400)])) * curve(n, [(0, 0), (0.3, 0.12), (0.8, 0.2), (1, 0)])
+    chirps = np.zeros(n)
+    for at, fr in ((1.9, 1800), (2.05, 2400), (2.2, 3000)):
+        i = int(at * SR); L = int(0.07 * SR)
+        chirps[i:i + L] += np.sin(2 * np.pi * fr * np.arange(L) / SR) * np.hanning(L) * 0.35
+    return finish(reverb(band(hum, 25, 3000) + whine + relays * 0.6 + chirps, 1.4, 0.22, rng), 0.85)
+
+
 SOUNDS2 = {
+    "cine_braam": (cine_braam, 2, 400, "Cinematic hit"),
+    "cine_whoosh": (cine_whoosh, 3, 64, "Whoosh"),
+    "cine_riser": (cine_riser, 1, 64, "Rising tension"),
+    "mech_boot": (mech_boot, 1, 32, "Mech systems boot up"),
     "arc_crackle": (arc_crackle, 2, 128, "Lightning crackles"),
     "finisher_crunch": (finisher_crunch, 1, 96, "Bone-crushing finisher"),
     "railgun_charge": (railgun_charge, 1, 40, "Railgun charges"),

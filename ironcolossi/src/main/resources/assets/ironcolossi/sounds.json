@@ -435,6 +435,54 @@
       }
     ]
   },
+  "cine_braam": {
+    "subtitle": "subtitles.ironcolossi.cine_braam",
+    "sounds": [
+      {
+        "name": "ironcolossi:cine_braam1",
+        "attenuation_distance": 400
+      },
+      {
+        "name": "ironcolossi:cine_braam2",
+        "attenuation_distance": 400
+      }
+    ]
+  },
+  "cine_whoosh": {
+    "subtitle": "subtitles.ironcolossi.cine_whoosh",
+    "sounds": [
+      {
+        "name": "ironcolossi:cine_whoosh1",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "ironcolossi:cine_whoosh2",
+        "attenuation_distance": 64
+      },
+      {
+        "name": "ironcolossi:cine_whoosh3",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "cine_riser": {
+    "subtitle": "subtitles.ironcolossi.cine_riser",
+    "sounds": [
+      {
+        "name": "ironcolossi:cine_riser",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "mech_boot": {
+    "subtitle": "subtitles.ironcolossi.mech_boot",
+    "sounds": [
+      {
+        "name": "ironcolossi:mech_boot",
+        "attenuation_distance": 32
+      }
+    ]
+  },
   "arc_crackle": {
     "subtitle": "subtitles.ironcolossi.arc_crackle",
     "sounds": [
@@ -886,24 +934,6 @@
       {
         "name": "ironcolossi:broodmother_pain2",
         "attenuation_distance": 56
-      }
-    ]
-  },
-  "music_battle": {
-    "subtitle": "subtitles.ironcolossi.music_battle",
-    "sounds": [
-      {
-        "name": "ironcolossi:music_battle",
-        "stream": true
-      }
-    ]
-  },
-  "music_enraged": {
-    "subtitle": "subtitles.ironcolossi.music_battle",
-    "sounds": [
-      {
-        "name": "ironcolossi:music_enraged",
-        "stream": true
       }
     ]
   }

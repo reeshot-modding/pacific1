@@ -35,6 +35,7 @@ public class ClientForgeEvents {
         if (mc.player == null) return;
         TitanCamera.tick(mc);
         Cinematics.tick(mc);
+        CinematicLook.tick(mc);
         while (ModKeys.CINEMA.consumeClick()) Cinematics.toggleFree(mc);
         if (Cinematics.active()) {                                    // controls are held during a cutscene
             for (KeyMapping k : ModKeys.WEAPONS) while (k.consumeClick()) {}
@@ -72,6 +73,12 @@ public class ClientForgeEvents {
         float ramp = Mth.lerp(pt, mech.boostRampO, mech.boostRamp);
         event.setFOV(event.getFOV() * (1.0 + 0.08 * ramp) * FightFx.fovKick(pt));
     }
+
+    @SubscribeEvent
+    public static void cinemaFog(ViewportEvent.RenderFog event) { CinematicLook.fog(event); }
+
+    @SubscribeEvent
+    public static void cinemaFogColor(ViewportEvent.ComputeFogColor event) { CinematicLook.fogColor(event); }
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void cinemaFov(ViewportEvent.ComputeFov event) { Cinematics.fov(event); }

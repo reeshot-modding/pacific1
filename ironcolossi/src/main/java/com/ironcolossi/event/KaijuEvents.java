@@ -65,6 +65,8 @@ public final class KaijuEvents {
     /** A kaiju has just arrived near {@code focus}: roll the event. */
     public static void begin(ServerLevel level, KaijuEntity first, Player focus) {
         List<KaijuEntity> ks = new ArrayList<>(List.of(first));
+        if (Config.KAIJU_STORMS.get() && level.dimensionType().hasSkyLight() && !level.isThundering())
+            level.setWeatherParameters(0, 7200, true, level.random.nextFloat() < 0.6f);      // they come with the storm
         Modifier mod = null;
         if (Config.RANDOM_EVENTS.get()) {
             if (level.random.nextDouble() < Config.DOUBLE_EVENT_CHANCE.get()) {

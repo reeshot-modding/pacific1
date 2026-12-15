@@ -49,6 +49,15 @@ public final class Cinematics {
     private static Field positionField, blockPosField;
 
     public static boolean active() { return type >= 0; }
+
+    // ---------------------------------------------------------------- boot-up sequence when you climb in
+    private static int bootAge = -1;
+    private static boolean wasPiloting;
+    public static boolean booting() { return bootAge >= 0 && bootAge < 60; }
+
+    private static void play(net.minecraft.sounds.SoundEvent e, float pitch, float vol) {
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(e, pitch, vol));
+    }
     public static boolean anyCamera() { return type >= 0 || freeMode > 0; }
 
     // ---------------------------------------------------------------- start / stop
@@ -70,6 +79,9 @@ public final class Cinematics {
             case CinematicPacket.CITY_ALERT -> 150;
             default -> 80;
         };
+        play(com.ironcolossi.registry.ModSounds.CINE_WHOOSH.get(), 0.9f, 0.6f);
+        if (type == CinematicPacket.CITY_ALERT || type == CinematicPacket.KAIJU_DOWN)
+            play(com.ironcolossi.registry.ModSounds.CINE_BRAAM.get(), type == CinematicPacket.KAIJU_DOWN ? 0.8f : 1f, 0.9f);
         if (!resume) {
             before = mc.options.getCameraType();
             mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);       // so you (and your mech) are drawn
@@ -100,6 +112,14 @@ public final class Cinematics {
         bars = Mth.approach(bars, anyCamera() ? 1f : 0f, active() ? 0.08f : 0.12f);
         freeAngle += 0.004f;
         if (cutFlash > 0) cutFlash--;
+        boolean piloting = mc.player != null && mc.player.getVehicle() instanceof MechEntity;
+        if (piloting && !wasPiloting && !active()) {
+            bootAge = 0;
+            play(com.ironcolossi.registry.ModSounds.MECH_BOOT.get(), 1f, 0.9f);
+        }
+        if (!piloting) bootAge = -1;
+        wasPiloting = piloting;
+        if (bootAge >= 0 && bootAge < 80) bootAge++;
         if (!active()) return;
         if (mc.player == null || mc.level == null) { type = -1; return; }
         if (subject(mc) == null && type != CinematicPacket.CITY_ALERT) {      // the entity may arrive a tick after the packet
@@ -107,6 +127,14 @@ public final class Cinematics {
             return;
         }
         if (++age >= length) { stop(); return; }
+        int titleAt = switch (type) {
+            case CinematicPacket.KAIJU_ARRIVAL -> 78; case CinematicPacket.FINISHER -> 34; case CinematicPacket.MECH_DROP -> 46; default -> -1;
+        };
+        if (age == titleAt - 12 && type == CinematicPacket.KAIJU_ARRIVAL) play(com.ironcolossi.registry.ModSounds.CINE_RISER.get(), 1f, 0.7f);
+        if (age == titleAt) {
+            play(com.ironcolossi.registry.ModSounds.CINE_BRAAM.get(), type == CinematicPacket.MECH_DROP ? 1.15f : 1f, 1f);
+            CinematicLook.kick(type == CinematicPacket.FINISHER ? 1.6f : 0.9f);
+        }
         while (mc.options.keyJump.consumeClick()) { stop(); return; }         // jump skips
         mc.player.setYRot(lockYaw);
         mc.player.setXRot(lockPitch);
@@ -249,7 +277,10 @@ public final class Cinematics {
         } else if (freeMode > 0) s = freeShot(mc, pt);
         else return;
         if (s == null) return;
-        if (s.id != lastShot) { if (lastShot >= 0) cutFlash = 2; lastShot = s.id; }
+        if (s.id != lastShot) {
+            if (lastShot >= 0) { cutFlash = 2; play(com.ironcolossi.registry.ModSounds.CINE_WHOOSH.get(), 1.1f, 0.35f); }
+            lastShot = s.id;
+        }
         // never inside terrain: pull the camera toward what it looks at if a block is in the way
         Vec3 p = s.pos;
         var hit = mc.level.clip(new ClipContext(s.look, p, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
@@ -274,6 +305,7 @@ public final class Cinematics {
 
     // ---------------------------------------------------------------- overlay: letterbox, title card, skip hint
     public static void render(GuiGraphics g, float pt) {
+        if (booting() && !anyCamera()) renderBoot(g, pt);
         float lb = Mth.lerp(pt, barsO, bars);
         if (lb <= 0.001f) return;
         Minecraft mc = Minecraft.getInstance();
@@ -313,6 +345,47 @@ public final class Cinematics {
         }
         String skip = mc.options.keyJump.getTranslatedKeyMessage().getString().toUpperCase() + "  SKIP";
         g.drawString(font, skip, w - font.width(skip) - 8, h - bh + (bh - 8) / 2, 0x80FFFFFF, false);
+    }
+
+    /** Systems check typed out over the first three seconds in the seat. */
+    private static void renderBoot(GuiGraphics g, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.player.getVehicle() instanceof MechEntity mech)) return;
+        Font font = mc.font;
+        float t = bootAge + pt;
+        int w = g.guiWidth(), h = g.guiHeight();
+        float fade = Mth.clamp((60 - t) / 10f, 0, 1);
+        if (t < 8) g.fill(0, 0, w, h, ((int) ((1 - t / 8f) * 200) << 24));       // screens flicker on out of black
+        String[] lines = {
+                "IRON COLOSSI COMBAT FRAME  -  " + mech.getSpec().displayName().toUpperCase(),
+                "REACTOR CORE ............ ONLINE",
+                "NEURAL HANDSHAKE ........ SYNCED " + (96 + mech.getId() % 4) + "%",
+                "SERVOS / HYDRAULICS ..... NOMINAL",
+                "WEAPON SYSTEMS .......... ARMED",
+                "HULL INTEGRITY .......... " + Math.round(mech.getHealth() / mech.getMaxHealth() * 100) + "%"};
+        int x = (int) (w * 0.08f), y = (int) (h * 0.3f);
+        for (int i = 0; i < lines.length; i++) {
+            float start = 4 + i * 6;
+            if (t < start) break;
+            int chars = Math.min(lines[i].length(), (int) ((t - start) * 4));
+            int a = (int) (fade * 230);
+            if (a < 8) continue;
+            String shown = lines[i].substring(0, chars);
+            boolean done = chars == lines[i].length();
+            g.drawString(font, shown, x, y + i * 12, (a << 24) | (i == 0 ? 0xFFB347 : done && i > 0 ? 0x5DFFCF : 0xCFF7EC), false);
+            if (!done && ((int) t / 2) % 2 == 0) g.fill(x + font.width(shown) + 1, y + i * 12, x + font.width(shown) + 6, y + i * 12 + 8, (a << 24) | 0x5DFFCF);
+        }
+        if (t > 42) {
+            int a = (int) (Mth.clamp((t - 42) / 4f, 0, 1) * fade * 255);
+            if (a > 8) {
+                String go = "PILOT, YOU HAVE CONTROL";
+                g.pose().pushPose();
+                g.pose().translate(w / 2f, h * 0.62f, 0);
+                g.pose().scale(2f, 2f, 1);
+                g.drawString(font, go, -font.width(go) / 2, 0, (a << 24) | 0xFFFFFF, true);
+                g.pose().popPose();
+            }
+        }
     }
 
     private static int accent() {

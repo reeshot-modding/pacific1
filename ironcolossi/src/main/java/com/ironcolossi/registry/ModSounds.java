@@ -74,6 +74,10 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> KAIJU_QUAKE = reg("kaiju_quake");
     public static final RegistryObject<SoundEvent> ARC_CRACKLE = reg("arc_crackle");
     public static final RegistryObject<SoundEvent> FINISHER_CRUNCH = reg("finisher_crunch");
+    public static final RegistryObject<SoundEvent> CINE_BRAAM = reg("cine_braam");
+    public static final RegistryObject<SoundEvent> CINE_WHOOSH = reg("cine_whoosh");
+    public static final RegistryObject<SoundEvent> CINE_RISER = reg("cine_riser");
+    public static final RegistryObject<SoundEvent> MECH_BOOT = reg("mech_boot");
 
     /** v0.12: each kaiju has its own voice: "<kaiju>_roar", "<kaiju>_snarl" and "<kaiju>_pain". */
     public static final String[] KAIJU_VOICES = {"voltspine", "gravemaw", "cragback", "skyreaver", "tidewrath", "magmaroth", "broodmother"};
