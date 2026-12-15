@@ -188,6 +188,22 @@ Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on sc
 - Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
 - **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
 
+### Parts, back modules and paint (v0.12)
+- **Eight new parts:** **Oracle** head (three-lens sensor dome, +60% lock-on range), **Warlord** head (horned command helm, armoured), **Citadel** torso (fortress chest with searchlights, the most hull), **Vector** torso (light interceptor frame), **Lancer** arms (forearm pile drivers, +40% melee), **Gunner** arms (six-barrel rotary cannons with ammo drums), **Sabre** legs (fast, with knee blades and ankle thrusters) and **Colossus** legs (massive pillars with shock dampers).
+- **Back modules**, a fifth slot: **Thruster Pack** (+10% speed, dodges recharge faster), **Missile Rack** (+25% ranged damage), **Radar Mast** (spinning dish, +40% lock-on range), **Aegis Plate** (a tower shield on the back, +150 hull) and **Overcharge Reactor** (weapons cool down 20% faster).
+- **Paint:** the station has a Paint tab. Pick a colour from 16 for the primary, secondary and accent layers, or one of 8 schemes. The paint keeps every panel line, scuff and streak (it is applied through paint masks, not a tint). Repaint in the field from the cockpit menu.
+- Head sensors now really set the lock-on range.
+### New weapons (v0.12)
+**Railgun** (charged hitscan slug that pierces everything in line), **Rotary Cannon** (Gunner arms), **Pile Driver** (Lancer arms: a huge hit that staggers), **EMP Pulse** (stuns every kaiju close by and interrupts their attacks) and **Cluster Salvo** (a spread of micro-missiles). All can be fitted to any weapon key from the cockpit menu.
+### New kaiju attacks (v0.12)
+Every kaiju can now also:
+- **Charge:** it lowers its head and paws the ground, then thunders across the battlefield in a straight line, smashing through everything. Sidestep it.
+- **Quake:** it rears up and pounds the ground; a shockwave ring rolls outward. Dodge as the ring reaches you (or be in the air).
+- **Frenzy** (enraged only): a claw, claw, bite flurry at close range with a warning before each hit. Guard it.
+### Sound design (v0.12)
+- Every kaiju has its own voice: Gravemaw's deep roar, Cragback's grinding rock bellow, Skyreaver's raptor screech, Tidewrath's bubbling whale moan, Magmaroth's sub-bass bellow over steam and embers, Broodmother's mandible chittering and rasp.
+- New sounds for all new weapons, the charge's rolling footfalls, the quake's ground boom, hydraulics hissing in the mechs' legs as they walk, and buildings collapsing with rumble, rubble and breaking glass.
+
 ### Cities (v0.11)
 Large cities now generate on flat land in plains, savanna, meadow, snowy plains, desert and forest biomes (`/locate structure ironcolossi:city`).
 - 272 x 272 blocks: a 3 x 3 grid of city blocks with **40-block-wide avenues** so mechs and kaiju fit, a ring road, zebra crossings, lane markings, traffic lights, streetlights, street trees, benches, hydrants and parked cars.
