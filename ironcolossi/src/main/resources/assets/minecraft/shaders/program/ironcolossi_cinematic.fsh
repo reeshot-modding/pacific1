@@ -38,9 +38,9 @@ void main() {
             vec2 d = vec2(cos(a), sin(a)) * oneTexel * 6.0;
             vec3 s1 = texture(DiffuseSampler, uv + d).rgb;
             vec3 s2 = texture(DiffuseSampler, uv + d * 2.5).rgb;
-            acc += max(s1 - 0.62, 0.0) + max(s2 - 0.62, 0.0) * 0.6;
+            acc += max(s1 - 0.82, 0.0) + max(s2 - 0.82, 0.0) * 0.6;
         }
-        col += acc / 12.0 * Bloom * 2.2;
+        col += acc / 12.0 * Bloom * 1.4;
     }
 
     vec3 g = col;

@@ -188,6 +188,13 @@ Every kaiju arrival (breaches and the Abyssal Lure) is an event, announced on sc
 - Free grabs now only work on a kaiju that's **reeling** (staggered by an uppercut, a parry or a counter). "MMB GRAB" shows when one is in reach.
 - **QTE difficulty** (`qteDifficulty`: EASY, NORMAL, HARD, EXTREME) sets the dodge, parry and counter timing windows and how much you have to mash to break free. On EXTREME the prompt no longer suggests the answer.
 
+### Film look and atmosphere (v0.15)
+- **Colour grade:** a full-screen film look fades in while you pilot, when a kaiju is near and fully during cutscenes and the cinematic camera: filmic contrast, teal shadows and warm highlights, soft bloom on glowing things, vignette and fine grain. Big hits, roars and quakes kick a chromatic-aberration jolt. As your hull fails the picture drains of colour, and below a quarter (or when a kaiju has you in its grip) the edges pulse red.
+- **Kaiju weather:** when a kaiju is near, the air darkens and the fog closes in; kaiju events roll in with a storm (`kaijuStorms`).
+- **Cinematic sound:** cutscenes have trailer-style hits on their title cards, whooshes on every cut and a riser before a kaiju's name comes up.
+- **Boot-up:** climbing into a mech plays a systems check: relays clunk and the reactor spins up while the cockpit screens type out reactor, neural handshake, servos, weapons and hull status, then "PILOT, YOU HAVE CONTROL".
+- Turn the look off with `cinematicLook` in the config (it also switches itself off if your graphics setup can't load it).
+
 ### Cutscenes (v0.14)
 Short cinematic sequences play at big moments: letterbox bars slide in, the HUD hides, the camera cuts between a few eased shots that track the action live, and a title card fades in. Your controls are held while one plays (the game keeps running); press **Jump** to skip. Turn them off with `cutscenes` in the config.
 - **Kaiju arrival:** a low shot in the dust looking up as it emerges, a close-up on its head as it roars, then a crane shot pulling up and away with its name and category ("VOLTSPINE · CATEGORY IV"). The kaiju holds back for a moment afterwards so the scene never costs you a hit.
