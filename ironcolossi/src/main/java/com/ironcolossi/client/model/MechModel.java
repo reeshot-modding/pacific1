@@ -68,7 +68,7 @@ public class MechModel extends GeoModel<MechEntity> {
             int extra = mech.getExtra();
             String[] sel = {MechParts.variants(0)[MechParts.get(parts, 0)], MechParts.variants(1)[MechParts.get(parts, 1)],
                     MechParts.variants(2)[MechParts.get(parts, 2)], MechParts.variants(3)[MechParts.get(parts, 3)],
-                    MechParts.BACKS[MechParts.back(extra)]};
+                    com.ironcolossi.entity.MechPartsData.BACKS[MechParts.back(extra)]};
             for (PartBone pb : partBones())
                 pb.bone().setHidden(!pb.variant().equals(sel[pb.slot()]) || hiddenPart(pb.orig(), mech, stage));
             double[] sk = MechParts.sockets(parts);            // join the parts: shoulders, neck and body height
