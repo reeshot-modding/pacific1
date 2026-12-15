@@ -571,7 +571,20 @@ def emberclad():
     return s, pal
 
 
-ALL = {"bastion_warden": bastion_warden, "ironroot_goliath": ironroot_goliath, "skylance": skylance, "emberclad": emberclad}
+def _without_forearm_gun(fn):
+    """v0.13: the forearm gun barrels (Bastion's coil cannon, Emberclad's flamethrower) looked odd and were removed;
+    the weapons still fire from the arm."""
+    def wrapped():
+        s, pal = fn()
+        if "right_cannon" in s.by_name:
+            s.bones = [b for b in s.bones if b["name"] != "right_cannon"]
+            del s.by_name["right_cannon"]
+        return s, pal
+    return wrapped
+
+
+ALL = {"bastion_warden": _without_forearm_gun(bastion_warden), "ironroot_goliath": ironroot_goliath, "skylance": skylance,
+       "emberclad": _without_forearm_gun(emberclad)}
 
 
 # ============================================================================== hard-surface skin shader
